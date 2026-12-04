@@ -508,6 +508,7 @@ class ChartForecastPointResponse(BaseModel):
     timestamp: str
     direction: str
     reference_price: float
+    predicted_price: Optional[float] = None
     horizon: str = "Next Trading Session (Close-to-Close)"
     label: str = "Model Forecast Point"
 

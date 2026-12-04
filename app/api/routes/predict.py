@@ -765,19 +765,25 @@ def get_chart_data(
     # Build forecast point if available
     f_point = None
     try:
+        from app.market.session import NSE_HOLIDAYS_2026, _get_next_trading_day
         latest_preds = repository.list_predictions(symbol=canon_sym, limit=1)
         if latest_preds:
             p = latest_preds[0]
             if p.get("predicted_direction") in ("UP", "DOWN") and pts:
                 last_pt = pts[-1]
                 last_dt = datetime.fromisoformat(last_pt.timestamp)
-                target_dt = (last_dt + timedelta(days=1)).isoformat()
+                next_session_day = _get_next_trading_day(last_dt.date(), NSE_HOLIDAYS_2026)
+                target_dt = datetime.combine(
+                    next_session_day,
+                    last_dt.timetz() if last_dt.tzinfo else last_dt.time(),
+                ).isoformat()
                 f_point = ChartForecastPointResponse(
                     timestamp=target_dt,
                     direction=p["predicted_direction"],
                     reference_price=last_pt.close,
+                    predicted_price=None,
                     horizon="Next Trading Session (Close-to-Close)",
-                    label=f"Predicted {p['predicted_direction']} (Forecast Point)",
+                    label=f"Predicted {p['predicted_direction']} (Direction Only — Numerical Forecast Unavailable)",
                 )
     except Exception as exc:
         logger.warning("Could not append forecast point to chart: %s", exc)

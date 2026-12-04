@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Indian Stock Market Analysis & Prediction Platform</title>
   <meta name="description" content="Professional Indian stock market analysis platform combining quantitative gradient-boosted ML (XGBoost/LightGBM) with qualitative contextual AI reasoning (Gemma 3 12B) and macroeconomic event tracking.">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261103-forward-forecast">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261204-light-two-line">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
@@ -187,7 +187,7 @@
             <div class="card-header chart-card-header">
               <div>
                 <h3 class="card-title" id="dash-chart-title">Interactive Market Chart & Live Forecast</h3>
-                <p class="card-subtitle" id="dash-chart-subtitle">Real market observations with ~15m delay • Hover for price & volume</p>
+                <p class="card-subtitle" id="dash-chart-subtitle">Historical market closing prices (~15m delay) &bull; Hover for date, series &amp; price</p>
               </div>
               <div class="chart-zoom-group">
                 <button type="button" class="btn-chart-control" id="btn-chart-zoom-in" title="Zoom in">+</button>
@@ -222,24 +222,19 @@
               <!-- Floating Hover Tooltip -->
               <div class="chart-tooltip-floating" id="chart-tooltip">
                 <div class="chart-tooltip-title" id="tooltip-instrument">BHARTIARTL</div>
-                <div class="chart-tooltip-row"><span>Time:</span> <strong id="tooltip-time" class="font-mono">--</strong></div>
-                <div class="chart-tooltip-row" id="tooltip-ohlc-row"><span>OHLC:</span> <strong id="tooltip-ohlc" class="font-mono">--</strong></div>
-                <div class="chart-tooltip-row"><span>Price:</span> <strong id="tooltip-price" class="font-mono">--</strong></div>
+                <div class="chart-tooltip-row"><span>Date:</span> <strong id="tooltip-time" class="font-mono">--</strong></div>
+                <div class="chart-tooltip-row"><span>Actual Price:</span> <strong id="tooltip-price" class="font-mono">--</strong></div>
                 <div class="chart-tooltip-row"><span>Change:</span> <strong id="tooltip-change" class="font-mono">--</strong></div>
-                <div class="chart-tooltip-row" id="tooltip-vol-row"><span>Volume:</span> <strong id="tooltip-volume" class="font-mono">--</strong></div>
-                <div class="chart-tooltip-row" id="tooltip-forecast-row" style="display:none;"><span>Forecast:</span> <strong id="tooltip-forecast" class="font-mono">--</strong></div>
+                <div class="chart-tooltip-row" id="tooltip-forecast-row" style="display:none;"><span>AI Predicted Price:</span> <strong id="tooltip-forecast" class="font-mono">--</strong></div>
               </div>
             </div>
 
             <!-- Chart Footer Status & Legend -->
             <div class="chart-status-footer">
-              <div class="chart-legend-row">
-                <span class="legend-item"><span class="legend-dot" style="background:#386d83;"></span> Historical Close</span>
-                <span class="legend-item"><span class="legend-dot" style="background:#386d83;"></span> Volume</span>
-                <span class="legend-item"><span class="legend-dot" style="background:#f59e0b;"></span> 20D Average</span>
-                <span class="legend-item"><span class="legend-dot" style="background:#8b5e3c;"></span> 50D Average</span>
-                <span class="legend-item"><span class="legend-dot" style="background:#10b981;"></span> Latest Confirmed</span>
-                <span class="legend-item"><span class="legend-dot" style="background:#b44942; border: 1px dashed #fff;"></span> Forecast Direction</span>
+              <div class="chart-legend-row" id="chart-legend-row">
+                <span class="legend-item"><span class="legend-line legend-line-actual"></span> Actual Price</span>
+                <span class="legend-item"><span class="legend-line legend-line-predicted"></span> AI Predicted Price</span>
+                <span class="chart-forecast-status" id="chart-forecast-status"></span>
               </div>
               <div class="chart-connection-meta" id="chart-connection-status">
                 <span id="chart-last-updated-text">Last updated: Just now</span> &bull; <span id="chart-provider-note">yfinance (15m delayed)</span>
@@ -385,7 +380,7 @@
                 <div class="form-row-grid">
                   <div class="form-group">
                     <label for="model-select" class="form-label">Automated Model Pipeline</label>
-                    <div style="padding: 0.65rem 0.85rem; background: var(--bg-card-secondary, #1e293b); border: 1px solid var(--border-subtle, #334155); border-radius: 6px; font-size: 0.875rem;">
+                    <div class="routing-summary-box" style="padding: 0.65rem 0.85rem; background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: 6px; font-size: 0.875rem; color: var(--text-main);">
                       <span class="badge badge-purple" id="automated-routing-badge" style="margin-right: 0.5rem;">Automated Routing</span>
                       <span>Evaluated Multi-Agent Ensemble (Quantitative ML + Gemma 3 12B)</span>
                     </div>
@@ -864,9 +859,9 @@
           </div>
 
           <!-- Comparative Model Performance Summary -->
-          <div class="card mb-4" id="model-comparison-card" style="background: rgba(15, 23, 42, 0.6); border: 1px solid rgba(255, 255, 255, 0.08); border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
+          <div class="card mb-4" id="model-comparison-card" style="background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
-              <h3 style="font-size: 1rem; font-weight: 600; color: #f8fafc; margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+              <h3 style="font-size: 1rem; font-weight: 600; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
                 <span>⚖️</span> Comparative Model Performance (ML vs. LLM vs. Ensemble)
               </h3>
               <span id="comparison-lift-badge" class="badge badge-info" style="font-size: 0.75rem;">Awaiting Verified Sessions</span>
@@ -890,7 +885,7 @@
                 </tbody>
               </table>
             </div>
-            <div id="comparison-pairwise-text" style="font-size: 0.75rem; color: #94a3b8; line-height: 1.5;"></div>
+            <div id="comparison-pairwise-text" style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.5;"></div>
           </div>
 
           <!-- History Filter Bar -->
@@ -1106,6 +1101,6 @@
   </aside>
 
   <!-- JavaScript Entry Point -->
-  <script src="/static/js/app.js?v=20261103-forward-forecast"></script>
+  <script src="/static/js/app.js?v=20261204-light-two-line"></script>
 </body>
 </html>

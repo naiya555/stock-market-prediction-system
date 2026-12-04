@@ -275,7 +275,7 @@
           },
           body: JSON.stringify({
             symbol,
-            model_name: 'ensemble',
+            model_name: 'auto',
             lookback_days: 1825,
             max_stale_days: 7,
             allow_stale_data: true,
@@ -509,11 +509,13 @@
     const tooltip = document.getElementById('chart-tooltip');
     const updatedEl = document.getElementById('chart-last-updated-text');
     const noteEl = document.getElementById('chart-provider-note');
+    const forecastStatusEl = document.getElementById('chart-forecast-status');
     if (!svg) return;
 
     if (!ChartState.data || !ChartState.data.data_points || ChartState.data.data_points.length === 0) {
+      if (forecastStatusEl) forecastStatusEl.textContent = '';
       svg.innerHTML = `
-        <text x="350" y="112" fill="#34434c" font-size="14" text-anchor="middle" font-family="Inter, sans-serif">
+        <text x="350" y="112" fill="#34434c" font-size="14" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
           ${escapeHtml(ChartState.error || `No market observations available for ${ChartState.activeSymbol} in range ${ChartState.activeRange}`)}
         </text>
       `;
@@ -524,13 +526,15 @@
     const pts = data.data_points;
     const count = pts.length;
     const prediction = ChartState.prediction || {};
-    const forecast = ChartState.prediction && ChartState.prediction.predicted_direction
-      ? {
-        timestamp: data.forecast_point?.timestamp,
-        direction: prediction.predicted_direction,
-        reference_price: data.forecast_point?.reference_price,
-      }
-      : data.forecast_point;
+    const forecast = data.forecast_point || (
+      prediction.predicted_direction
+        ? {
+          timestamp: null,
+          direction: prediction.predicted_direction,
+          reference_price: pts[count - 1].close,
+        }
+        : null
+    );
     const numericalPrediction = [forecast, prediction];
     const forecastTarget = numericalPrediction.flatMap((source) => (
       source ? ['predicted_price', 'target_price', 'forecast_price', 'predicted_close', 'predicted_closing_price']
@@ -551,27 +555,41 @@
       noteEl.textContent = data.note;
     }
 
-    const supportsDailyMovingAverages = !data.interval || data.interval === '1d';
-    const movingAverageAt = (index, window) => {
-      if (!supportsDailyMovingAverages) return null;
-      if (index < window - 1) return null;
-      let sum = 0;
-      for (let i = index - window + 1; i <= index; i++) {
-        sum += Number(pts[i].close);
-      }
-      return sum / window;
-    };
-    const sma20 = pts.map((_, index) => movingAverageAt(index, 20));
-    const sma50 = pts.map((_, index) => movingAverageAt(index, 50));
+    const lastActualTs = pts[count - 1].timestamp ? Date.parse(pts[count - 1].timestamp) : NaN;
+    const forecastTs = forecast && forecast.timestamp ? Date.parse(forecast.timestamp) : NaN;
+    const hasCompatibleForecastTimestamp = Number.isFinite(forecastTs) && Number.isFinite(lastActualTs) && forecastTs > lastActualTs;
+    const hasNumericalTarget = typeof forecastTarget === 'number' && Number.isFinite(forecastTarget);
 
-    // Scale the price panel from actual closing prices and available averages.
+    if (forecastStatusEl) {
+      if (hasNumericalTarget && hasCompatibleForecastTimestamp) {
+        const fcDate = new Date(forecast.timestamp).toLocaleDateString('en-IN', {
+          timeZone: 'Asia/Kolkata',
+          day: '2-digit',
+          month: 'short',
+        });
+        forecastStatusEl.textContent = `AI Predicted Price (${fcDate}): ${formatPriceINR(forecastTarget)}`;
+      } else {
+        forecastStatusEl.textContent = 'AI Predicted Price: Numerical forecast unavailable';
+      }
+    }
+
+    // Scale price axis strictly from genuine historical closes (plus numerical forecast if present).
     let minPrice = Infinity;
     let maxPrice = -Infinity;
     for (let i = 0; i < count; i++) {
-      [pts[i].close, sma20[i], sma50[i], forecastTarget].forEach((value) => {
-        if (typeof value === 'number' && value < minPrice) minPrice = value;
-        if (typeof value === 'number' && value > maxPrice) maxPrice = value;
-      });
+      const c = Number(pts[i].close);
+      if (Number.isFinite(c)) {
+        if (c < minPrice) minPrice = c;
+        if (c > maxPrice) maxPrice = c;
+      }
+    }
+    if (hasNumericalTarget && hasCompatibleForecastTimestamp) {
+      if (forecastTarget < minPrice) minPrice = forecastTarget;
+      if (forecastTarget > maxPrice) maxPrice = forecastTarget;
+    }
+    if (!Number.isFinite(minPrice) || !Number.isFinite(maxPrice)) {
+      minPrice = 0;
+      maxPrice = 100;
     }
     if (minPrice === maxPrice) {
       minPrice = minPrice * 0.98;
@@ -585,16 +603,14 @@
 
     const W = 700;
     const H = 240;
-    const mLeft = 60;
-    const mRight = 95;
-    const mTop = 25;
-    const mBottom = 55;
-    const forecastSpace = 72;
+    const mLeft = 64;
+    const mRight = 24;
+    const mTop = 24;
+    const mBottom = 42;
+    const forecastSpace = (hasNumericalTarget && hasCompatibleForecastTimestamp) ? 84 : 0;
     const plotW = W - mLeft - mRight - forecastSpace;
-    const plotH = H - mTop - mBottom;
-    const volumePanelHeight = 32;
-    const panelGap = 10;
-    const pricePlotH = plotH - volumePanelHeight - panelGap;
+    const pricePlotH = H - mTop - mBottom;
+    const baselineY = mTop + pricePlotH;
 
     // Apply zoom
     const zoom = ChartState.zoomLevel;
@@ -609,56 +625,15 @@
       return { x, y, pt, idx: startIdx + i };
     });
 
-    const volumeWidth = Math.max(2, Math.min(10, (plotW / Math.max(1, visCount)) * 0.55));
-    const maxVolume = Math.max(...visiblePts.map((pt) => Number(pt.volume) || 0), 1);
-    const volumeBaseY = mTop + pricePlotH + panelGap + volumePanelHeight;
-    const volumeTopY = volumeBaseY - volumePanelHeight;
-    let volumeHtml = '';
-    coords.forEach((c) => {
-      const pt = c.pt;
-      if (Number(pt.volume) > 0) {
-        const volumeHeight = ((Number(pt.volume) / maxVolume) * (volumeBaseY - volumeTopY));
-        volumeHtml += `<rect x="${(c.x - volumeWidth / 2).toFixed(1)}" y="${(volumeBaseY - volumeHeight).toFixed(1)}" width="${volumeWidth.toFixed(1)}" height="${volumeHeight.toFixed(1)}" fill="#386d83" opacity="0.42"/>`;
-      }
-    });
-
+    // Line 1: Actual Market Price (solid line)
     let pathD = '';
-    let areaD = '';
     coords.forEach((c, i) => {
-      if (i === 0) {
-        pathD += `M ${c.x.toFixed(1)},${c.y.toFixed(1)}`;
-        areaD += `M ${c.x.toFixed(1)},${c.y.toFixed(1)}`;
-      } else {
-        pathD += ` L ${c.x.toFixed(1)},${c.y.toFixed(1)}`;
-        areaD += ` L ${c.x.toFixed(1)},${c.y.toFixed(1)}`;
-      }
+      pathD += `${i === 0 ? 'M' : ' L'} ${c.x.toFixed(1)},${c.y.toFixed(1)}`;
     });
 
     const lastCoord = coords[coords.length - 1];
-    const firstCoord = coords[0];
-    const baselineY = mTop + pricePlotH;
-    areaD += ` L ${lastCoord.x.toFixed(1)},${baselineY} L ${firstCoord.x.toFixed(1)},${baselineY} Z`;
 
-    const buildMovingAveragePath = (values) => {
-      let path = '';
-      values.forEach((value, i) => {
-        if (typeof value !== 'number' || i < startIdx) return;
-        const c = coords[i - startIdx];
-        const y = mTop + (1.0 - (value - yMin) / priceSpan) * pricePlotH;
-        path += `${path ? ' L' : 'M'} ${c.x.toFixed(1)},${y.toFixed(1)}`;
-      });
-      return path;
-    };
-    const sma20D = buildMovingAveragePath(sma20);
-    const sma50D = buildMovingAveragePath(sma50);
-
-    // Price area ends before the aligned volume panel.
-    let volumePanelLabel = '';
-    if (visiblePts.some((pt) => Number(pt.volume) > 0)) {
-      volumePanelLabel = `<text x="${mLeft - 8}" y="${(volumeTopY + 10).toFixed(1)}" fill="#6f7a80" font-size="9" text-anchor="end" font-family="JetBrains Mono, monospace">VOL</text>`;
-    }
-
-    // Horizontal grid lines
+    // Horizontal grid lines & readable Y-axis price labels
     const gridRows = 4;
     let gridLinesHtml = '';
     for (let g = 0; g <= gridRows; g++) {
@@ -666,14 +641,14 @@
       const yPos = mTop + pRatio * pricePlotH;
       const pVal = yMax - pRatio * priceSpan;
       gridLinesHtml += `
-        <line class="chart-grid-line" x1="${mLeft}" y1="${yPos.toFixed(1)}" x2="${W - 20}" y2="${yPos.toFixed(1)}" stroke="rgba(255,255,255,0.06)" stroke-dasharray="2,2"/>
-        <text x="${mLeft - 8}" y="${(yPos + 4).toFixed(1)}" fill="#64748b" font-size="10" text-anchor="end" font-family="JetBrains Mono, monospace">
+        <line class="chart-grid-line" x1="${mLeft}" y1="${yPos.toFixed(1)}" x2="${W - mRight}" y2="${yPos.toFixed(1)}" stroke="#e2dfd6" stroke-dasharray="2,2"/>
+        <text x="${mLeft - 8}" y="${(yPos + 4).toFixed(1)}" fill="#4b5963" font-size="10" text-anchor="end" font-family="IBM Plex Mono, monospace">
           ₹${pVal >= 1000 ? Math.round(pVal).toLocaleString('en-IN') : pVal.toFixed(1)}
         </text>
       `;
     }
 
-    // X-axis date labels
+    // X-axis date/time labels
     const xLabelCount = Math.min(5, visCount);
     let xLabelsHtml = '';
     for (let xi = 0; xi < xLabelCount; xi++) {
@@ -686,75 +661,57 @@
             ? dt.toLocaleTimeString('en-IN', { timeZone: 'Asia/Kolkata', hour: '2-digit', minute: '2-digit', hour12: false })
             : dt.toLocaleDateString('en-IN', { timeZone: 'Asia/Kolkata', day: '2-digit', month: 'short' });
         xLabelsHtml += `
-          <text x="${c.x.toFixed(1)}" y="${H - 12}" fill="#64748b" font-size="10" text-anchor="middle" font-family="Inter, sans-serif">
+          <text x="${c.x.toFixed(1)}" y="${H - 12}" fill="#4b5963" font-size="10" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
             ${labelText}
           </text>
         `;
       }
     }
 
-    // Reserve a right-side segment for the next-session forecast.
+    // Line 2: AI Predicted Price (dashed line, rendered ONLY if genuine numerical price exists)
     let forecastHtml = '';
-    if (forecast && forecast.direction) {
-      const fc = forecast;
-      const isUp = fc.direction === 'UP';
-      const fcColor = isUp ? '#147d52' : '#b44942';
+    if (hasNumericalTarget && hasCompatibleForecastTimestamp) {
       const fcX = lastCoord.x;
       const fcY = lastCoord.y;
-      const futureX = Math.min(W - 20, fcX + forecastSpace);
-      const hasNumericalTarget = typeof forecastTarget === 'number' && Number.isFinite(forecastTarget);
-      const futureY = hasNumericalTarget
-        ? mTop + (1.0 - (forecastTarget - yMin) / priceSpan) * pricePlotH
-        : fcY;
-      const forecastDate = fc.timestamp ? new Date(fc.timestamp).toLocaleDateString('en-IN', {
+      const futureX = Math.min(W - mRight, fcX + forecastSpace);
+      const futureY = mTop + (1.0 - (forecastTarget - yMin) / priceSpan) * pricePlotH;
+      const fcColor = '#b45309';
+      const forecastDate = new Date(forecast.timestamp).toLocaleDateString('en-IN', {
         timeZone: 'Asia/Kolkata',
         day: '2-digit',
         month: 'short',
-      }) : 'Next session';
-      const forecastLabel = hasNumericalTarget
-        ? `${isUp ? 'UP' : 'DOWN'} • ${forecastDate}`
-        : `${isUp ? 'UP' : 'DOWN'} • DIRECTION ONLY`;
+      });
+      const labelText = `AI: ${formatPriceINR(forecastTarget)}`;
+      const boxX = Math.max(mLeft, Math.min(W - mRight - 104, futureX - 52));
+      const boxY = Math.max(4, Math.min(baselineY - 24, futureY - 28));
 
-      forecastHtml = hasNumericalTarget
-        ? `
-          <line x1="${fcX.toFixed(1)}" y1="${fcY.toFixed(1)}" x2="${futureX.toFixed(1)}" y2="${futureY.toFixed(1)}" stroke="${fcColor}" stroke-width="2.4" stroke-dasharray="7,5"/>
-          <circle cx="${futureX.toFixed(1)}" cy="${futureY.toFixed(1)}" r="6" fill="#fffefa" stroke="${fcColor}" stroke-width="2.5"/>
-          <text x="${futureX.toFixed(1)}" y="${(futureY + 3).toFixed(1)}" fill="${fcColor}" font-size="10" font-weight="700" text-anchor="middle" font-family="Inter, sans-serif">
-            ${isUp ? '▲' : '▼'}
-          </text>
-          <rect x="${Math.max(mLeft, Math.min(W - 124, futureX - 52)).toFixed(1)}" y="${Math.max(4, Math.min(baselineY - 20, futureY - 30)).toFixed(1)}" width="104" height="22" rx="4" fill="#fffefa" stroke="${fcColor}" stroke-width="1"/>
-          <text x="${Math.max(mLeft + 52, Math.min(W - 72, futureX)).toFixed(1)}" y="${Math.max(16, Math.min(baselineY - 9, futureY - 16)).toFixed(1)}" fill="${fcColor}" font-size="8.5" font-weight="700" text-anchor="middle" font-family="Inter, sans-serif">
-            ${forecastLabel}
-          </text>
-          <text x="${futureX.toFixed(1)}" y="${(H - 12).toFixed(1)}" fill="${fcColor}" font-size="9" text-anchor="middle" font-family="Inter, sans-serif">${forecastDate}</text>
-        `
-        : `
-          <text x="${(fcX + 8).toFixed(1)}" y="${(fcY - 12).toFixed(1)}" fill="#64748b" font-size="9" font-weight="700" font-family="Inter, sans-serif">
-            Numerical forecast unavailable
-          </text>
-        `;
+      forecastHtml = `
+        <line x1="${fcX.toFixed(1)}" y1="${fcY.toFixed(1)}" x2="${futureX.toFixed(1)}" y2="${futureY.toFixed(1)}" stroke="${fcColor}" stroke-width="2.4" stroke-dasharray="6,4"/>
+        <circle cx="${futureX.toFixed(1)}" cy="${futureY.toFixed(1)}" r="4.5" fill="#ffffff" stroke="${fcColor}" stroke-width="2.2"/>
+        <rect x="${boxX.toFixed(1)}" y="${boxY.toFixed(1)}" width="104" height="20" rx="4" fill="#ffffff" stroke="${fcColor}" stroke-width="1"/>
+        <text x="${(boxX + 52).toFixed(1)}" y="${(boxY + 13).toFixed(1)}" fill="${fcColor}" font-size="9" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+          ${labelText}
+        </text>
+        <text x="${futureX.toFixed(1)}" y="${(H - 12).toFixed(1)}" fill="${fcColor}" font-size="9.5" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">${forecastDate}</text>
+      `;
+    } else {
+      // Clear notice without drawing any fabricated second line
+      forecastHtml = `
+        <rect x="${(W - mRight - 188).toFixed(1)}" y="6" width="188" height="20" rx="4" fill="#ece9e1" stroke="#d5d1c7" stroke-width="1"/>
+        <text x="${(W - mRight - 94).toFixed(1)}" y="19" fill="#4b5963" font-size="9.5" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+          Numerical forecast unavailable
+        </text>
+      `;
     }
 
     svg.innerHTML = `
-      <defs>
-        <linearGradient id="chartGradient" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stop-color="#6366f1" stop-opacity="0.3"/>
-          <stop offset="100%" stop-color="#6366f1" stop-opacity="0.0"/>
-        </linearGradient>
-      </defs>
       ${gridLinesHtml}
       ${xLabelsHtml}
-      <line class="chart-grid-line" x1="${mLeft}" y1="${volumeTopY.toFixed(1)}" x2="${W - 20}" y2="${volumeTopY.toFixed(1)}"/>
-      ${volumePanelLabel}
-      ${volumeHtml}
-      <path d="${areaD}" fill="url(#chartGradient)"/>
-      <path d="${pathD}" fill="none" stroke="#386d83" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
-      ${sma20D ? `<path d="${sma20D}" fill="none" stroke="#f59e0b" stroke-width="1.6" stroke-dasharray="4,3"/>` : ''}
-      ${sma50D ? `<path d="${sma50D}" fill="none" stroke="#8b5e3c" stroke-width="1.6" stroke-dasharray="7,3"/>` : ''}
-      <circle cx="${lastCoord.x.toFixed(1)}" cy="${lastCoord.y.toFixed(1)}" r="4.5" fill="#10b981" stroke="#ffffff" stroke-width="1.5"/>
+      <path d="${pathD}" fill="none" stroke="#174a63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+      <circle cx="${lastCoord.x.toFixed(1)}" cy="${lastCoord.y.toFixed(1)}" r="4" fill="#174a63" stroke="#ffffff" stroke-width="1.5"/>
       ${forecastHtml}
-      <line id="chart-crosshair-x" x1="0" y1="${mTop}" x2="0" y2="${baselineY}" stroke="rgba(255,255,255,0.25)" stroke-dasharray="2,2" style="display:none;"/>
-      <circle id="chart-crosshair-dot" cx="0" cy="0" r="5" fill="#6366f1" stroke="#ffffff" stroke-width="2" style="display:none;"/>
+      <line id="chart-crosshair-x" x1="0" y1="${mTop}" x2="0" y2="${baselineY}" stroke="#64748b" stroke-dasharray="2,2" style="display:none;"/>
+      <circle id="chart-crosshair-dot" cx="0" cy="0" r="5" fill="#174a63" stroke="#ffffff" stroke-width="2" style="display:none;"/>
     `;
 
     // Mousemove for hover tooltips
@@ -788,62 +745,52 @@
         const pt = closest.pt;
         const dt = new Date(pt.timestamp);
         const timeStr =
-          dt.toLocaleString('en-IN', {
-            timeZone: 'Asia/Kolkata',
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit',
-          }) + ' IST';
+          ChartState.activeRange === 'today' || ChartState.activeRange === '5d'
+            ? dt.toLocaleString('en-IN', {
+              timeZone: 'Asia/Kolkata',
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+              hour: '2-digit',
+              minute: '2-digit',
+            }) + ' IST'
+            : dt.toLocaleDateString('en-IN', {
+              timeZone: 'Asia/Kolkata',
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            });
 
         const instEl = document.getElementById('tooltip-instrument');
         const timeEl = document.getElementById('tooltip-time');
-        const ohlcEl = document.getElementById('tooltip-ohlc');
         const priceEl = document.getElementById('tooltip-price');
         const changeEl = document.getElementById('tooltip-change');
-        const volEl = document.getElementById('tooltip-volume');
-        const volRow = document.getElementById('tooltip-vol-row');
         const forecastEl = document.getElementById('tooltip-forecast');
         const forecastRow = document.getElementById('tooltip-forecast-row');
 
         if (instEl) instEl.textContent = `${ChartState.activeSymbol} (${data.instrument_name || 'NSE'})`;
         if (timeEl) timeEl.textContent = timeStr;
-        if (ohlcEl) {
-          const o = typeof pt.open === 'number' ? formatPriceINR(pt.open) : '--';
-          const h = typeof pt.high === 'number' ? formatPriceINR(pt.high) : '--';
-          const l = typeof pt.low === 'number' ? formatPriceINR(pt.low) : '--';
-          ohlcEl.textContent = `${o} / ${h} / ${l} / ${formatPriceINR(pt.close)}`;
-        }
         if (priceEl) priceEl.textContent = formatPriceINR(pt.close);
         if (changeEl) {
           const chg = pt.change || 0;
           const pct = pt.change_percent || 0;
           const sign = chg > 0 ? '+' : '';
           changeEl.textContent = `${sign}₹${chg.toFixed(2)} (${sign}${pct.toFixed(2)}%)`;
-          changeEl.style.color = chg >= 0 ? '#10b981' : '#f43f5e';
+          changeEl.style.color = chg >= 0 ? 'var(--color-up)' : 'var(--color-down)';
         }
-        if (volEl && volRow) {
-          if (pt.volume !== null && pt.volume !== undefined) {
-            volEl.textContent = Number(pt.volume).toLocaleString('en-IN');
-            volRow.style.display = 'flex';
-          } else {
-            volRow.style.display = 'none';
-          }
-        }
-        if (forecastEl && forecastRow && forecast && forecast.direction) {
-          const forecastDate = new Date(forecast.timestamp).toLocaleDateString('en-IN', {
-            timeZone: 'Asia/Kolkata',
-            day: '2-digit',
-            month: 'short',
-            year: 'numeric',
-          });
-          if (forecastTarget === undefined) {
-            forecastEl.textContent = `Numerical forecast unavailable • ${forecast.direction} direction only`;
-          } else {
+        if (forecastEl && forecastRow) {
+          if (hasNumericalTarget && hasCompatibleForecastTimestamp) {
+            const forecastDate = new Date(forecast.timestamp).toLocaleDateString('en-IN', {
+              timeZone: 'Asia/Kolkata',
+              day: '2-digit',
+              month: 'short',
+              year: 'numeric',
+            });
+            const closeText = forecastClose === undefined ? formatPriceINR(forecastTarget) : formatPriceINR(forecastClose);
             const openText = forecastOpen === undefined ? '' : ` • Open ${formatPriceINR(forecastOpen)}`;
-            const closeText = forecastClose === undefined ? ` • Close ${formatPriceINR(forecastTarget)}` : ` • Close ${formatPriceINR(forecastClose)}`;
-            forecastEl.textContent = `${forecast.direction} • ${forecastDate}${openText}${closeText}`;
+            forecastEl.textContent = `${closeText} (${forecastDate}${openText})`;
+          } else {
+            forecastEl.textContent = 'Numerical forecast unavailable';
           }
           forecastRow.style.display = 'flex';
         }
@@ -851,8 +798,8 @@
         const wrapRect = svg.parentElement.getBoundingClientRect();
         let leftPx = e.clientX - wrapRect.left + 15;
         let topPx = e.clientY - wrapRect.top - 10;
-        if (leftPx + 220 > wrapRect.width) {
-          leftPx = e.clientX - wrapRect.left - 230;
+        if (leftPx + 240 > wrapRect.width) {
+          leftPx = e.clientX - wrapRect.left - 250;
         }
         tooltip.style.left = `${Math.max(10, leftPx)}px`;
         tooltip.style.top = `${Math.max(10, topPx)}px`;
@@ -942,19 +889,19 @@
       }
 
       const reasonText = escapeHtml(inst.reason || '');
-      const prereqText = inst.actionable_prerequisite ? `<div class="catalog-prereq" style="font-size:0.75rem; color:#94a3b8; margin: 0.5rem 0;"><strong>Prerequisite:</strong> ${escapeHtml(inst.actionable_prerequisite)}</div>` : '';
+      const prereqText = inst.actionable_prerequisite ? `<div class="catalog-prereq" style="font-size:0.75rem; color:var(--text-muted); margin: 0.5rem 0;"><strong>Prerequisite:</strong> ${escapeHtml(inst.actionable_prerequisite)}</div>` : '';
 
       return `
         <div class="catalog-card ${isReady ? 'catalog-card-ready' : 'catalog-card-blocked'}">
           <div class="catalog-header" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:0.5rem;">
             <div>
-              <strong style="color:#f8fafc; font-size:1rem;">${escapeHtml(inst.symbol)}</strong>
+              <strong style="color:var(--text-main); font-size:1rem;">${escapeHtml(inst.symbol)}</strong>
               <span class="font-mono text-muted" style="font-size:0.75rem;">(${escapeHtml(inst.instrument_type)})</span>
             </div>
             ${statusBadge}
           </div>
-          <div style="font-size:0.85rem; color:#e2e8f0; font-weight:500; margin-bottom:0.25rem;">${escapeHtml(inst.name)}</div>
-          <div style="font-size:0.75rem; color:#94a3b8; line-height:1.4;">${reasonText}</div>
+          <div style="font-size:0.85rem; color:var(--text-main); font-weight:500; margin-bottom:0.25rem;">${escapeHtml(inst.name)}</div>
+          <div style="font-size:0.75rem; color:var(--text-muted); line-height:1.4;">${reasonText}</div>
           ${prereqText}
           <div style="margin-top:0.75rem;">
             <button type="button" class="btn btn-outline btn-sm btn-select-catalog" data-symbol="${escapeHtml(inst.symbol)}" style="width:100%;">
@@ -1065,8 +1012,8 @@
     let escaped = escapeHtml(rawText);
 
     // Headings
-    escaped = escaped.replace(/^###\s+(.*$)/gim, '<h4 style="margin:0.5rem 0 0.25rem 0;color:#f8fafc;font-size:0.92rem;">$1</h4>');
-    escaped = escaped.replace(/^##\s+(.*$)/gim, '<h3 style="margin:0.6rem 0 0.3rem 0;color:#f8fafc;font-size:1rem;">$1</h3>');
+    escaped = escaped.replace(/^###\s+(.*$)/gim, '<h4 style="margin:0.5rem 0 0.25rem 0;color:var(--text-main);font-size:0.92rem;">$1</h4>');
+    escaped = escaped.replace(/^##\s+(.*$)/gim, '<h3 style="margin:0.6rem 0 0.3rem 0;color:var(--text-main);font-size:1rem;">$1</h3>');
 
     // Blockquotes
     escaped = escaped.replace(/^&gt;\s+(.*$)/gim, '<blockquote>$1</blockquote>');
@@ -1516,18 +1463,18 @@
         }
         if (detailsEl) {
           detailsEl.innerHTML = `
-            <div style="background: rgba(15, 23, 42, 0.7); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 0.85rem; margin-top: 0.75rem;">
+            <div style="background: var(--bg-card); border: 1px solid var(--border-card); border-radius: 6px; padding: 0.85rem; margin-top: 0.75rem;">
               <div style="margin-bottom: 0.5rem;">
                 <span style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 700;">Capability Status:</span>
-                <span class="font-mono text-bold" style="color: #f59e0b; margin-left: 0.5rem;">${escapeHtml(capStatus)}</span>
+                <span class="font-mono text-bold" style="color: var(--color-warning); margin-left: 0.5rem;">${escapeHtml(capStatus)}</span>
               </div>
               <div style="margin-bottom: 0.5rem;">
                 <span style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 700;">Actionable Prerequisite:</span>
-                <span style="color: #e2e8f0; margin-left: 0.5rem;">${escapeHtml(prereq)}</span>
+                <span style="color: var(--text-main); margin-left: 0.5rem;">${escapeHtml(prereq)}</span>
               </div>
               <div>
                 <span style="font-size: 0.72rem; color: var(--text-dim); text-transform: uppercase; font-weight: 700;">Verified Reason:</span>
-                <span style="color: #cbd5e1; margin-left: 0.5rem;">${escapeHtml(reason)}</span>
+                <span style="color: var(--text-muted); margin-left: 0.5rem;">${escapeHtml(reason)}</span>
               </div>
             </div>
           `;
@@ -1672,11 +1619,11 @@
       if (sessionState === 'REGULAR_HOURS' && typeof qc.open_price === 'number' && qc.open_price > 0) {
         openPriceEl.textContent = formatPriceINR(qc.open_price);
         openStatusEl.textContent = 'Observed Session Open';
-        openStatusEl.style.color = '#10b981';
+        openStatusEl.style.color = 'var(--color-up)';
       } else {
         openPriceEl.textContent = 'Unavailable / Pre-Market';
         openStatusEl.textContent = 'Not yet observed (Before Open)';
-        openStatusEl.style.color = '#94a3b8';
+        openStatusEl.style.color = 'var(--text-muted)';
       }
     }
 
@@ -1695,14 +1642,14 @@
         const sign = qc.change > 0 ? '+' : '';
         dailyChangeEl.textContent = `${sign}₹${Math.abs(qc.change).toFixed(2)}`;
         dailyChangePctEl.textContent = `${sign}${qc.change_percent.toFixed(2)}%`;
-        const color = qc.change >= 0 ? '#10b981' : '#f43f5e';
+        const color = qc.change >= 0 ? 'var(--color-up)' : 'var(--color-down)';
         dailyChangeEl.style.color = color;
         dailyChangePctEl.style.color = color;
       } else {
         dailyChangeEl.textContent = '--';
         dailyChangePctEl.textContent = '--%';
-        dailyChangeEl.style.color = '#f8fafc';
-        dailyChangePctEl.style.color = '#94a3b8';
+        dailyChangeEl.style.color = 'var(--text-main)';
+        dailyChangePctEl.style.color = 'var(--text-muted)';
       }
     }
 
