@@ -2118,7 +2118,7 @@
     // Column 1: ML Breakdown Card (Strictly Quantitative ML Outputs)
     document.getElementById('ml-dir-val').textContent = res.predicted_direction || '--';
     document.getElementById('ml-prob-up-val').textContent = hasProbUp ? `${(res.probability_up * 100).toFixed(1)}%` : '--';
-    
+
     const dq = res.data_quality;
     if (dq) {
       document.getElementById('ml-warmup-val').textContent = dq.warmup_complete ? `Complete (${dq.cleaned_bars} bars)` : `Incomplete (${dq.cleaned_bars}/34)`;
@@ -2677,7 +2677,7 @@
             link.textContent = 'Official Circular ↗';
             card.appendChild(link);
           }
-        } catch (_) {}
+        } catch (_) { }
       }
 
       grid.appendChild(card);
