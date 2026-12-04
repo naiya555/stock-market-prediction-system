@@ -1,19 +1,24 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Indian Stock Market Analysis & Prediction Platform</title>
-  <meta name="description" content="Professional Indian stock market analysis platform combining quantitative gradient-boosted ML (XGBoost/LightGBM) with qualitative contextual AI reasoning (Gemma 3 12B) and macroeconomic event tracking.">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261204-light-two-line">
+  <meta name="description"
+    content="Professional Indian stock market analysis platform combining quantitative gradient-boosted ML (XGBoost/LightGBM) with qualitative contextual AI reasoning (Gemma 3 12B) and macroeconomic event tracking.">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261204-chart-v3">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet">
 </head>
+
 <body>
   <!-- App Container -->
   <div class="app-layout">
-    
+
     <!-- Header / Navigation Bar -->
     <header class="app-header">
       <div class="header-left">
@@ -25,7 +30,7 @@
           </div>
         </div>
       </div>
-      
+
       <div class="header-right">
         <!-- Live Market Clock (Asia/Kolkata) -->
         <div class="header-badge clock-badge" id="market-clock-container" title="Current Indian Standard Time (IST)">
@@ -40,7 +45,8 @@
         </div>
 
         <!-- Documentation Link -->
-        <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm" id="header-api-docs-btn" title="Open interactive Swagger API documentation">
+        <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm"
+          id="header-api-docs-btn" title="Open interactive Swagger API documentation">
           <span>API Docs</span>
           <span class="icon-external">↗</span>
         </a>
@@ -49,7 +55,8 @@
 
     <!-- Main Navigation Bar (4 Primary Areas + Hidden Health Tab) -->
     <nav class="nav-tabs-bar" role="tablist" aria-label="Main Application Views">
-      <button class="nav-tab active" id="tab-btn-dashboard" role="tab" aria-selected="true" aria-controls="tab-panel-dashboard">
+      <button class="nav-tab active" id="tab-btn-dashboard" role="tab" aria-selected="true"
+        aria-controls="tab-panel-dashboard">
         <span class="tab-icon">📊</span>
         <span class="tab-label">Dashboard</span>
       </button>
@@ -66,7 +73,8 @@
         <span class="tab-label">Market Events</span>
       </button>
       <!-- Secondary / Diagnostic Health Tab (Preserved for backward test compatibility) -->
-      <button class="nav-tab nav-tab-secondary" id="tab-btn-health" role="tab" aria-selected="false" aria-controls="tab-panel-health" style="display: none;">
+      <button class="nav-tab nav-tab-secondary" id="tab-btn-health" role="tab" aria-selected="false"
+        aria-controls="tab-panel-health" style="display: none;">
         <span class="tab-icon">🩺</span>
         <span class="tab-label">System Readiness</span>
       </button>
@@ -79,10 +87,10 @@
       <!-- TAB 1: MAIN DASHBOARD                                            -->
       <!-- ================================================================= -->
       <section class="tab-panel active" id="tab-panel-dashboard" role="tabpanel" aria-labelledby="tab-btn-dashboard">
-        
+
         <!-- Dashboard Top Banner: Active Instrument & Quick Action -->
         <div class="dashboard-hero-grid">
-          
+
           <!-- Selected Instrument Card -->
           <div class="card dashboard-card">
             <div class="card-header">
@@ -102,207 +110,226 @@
                 <div class="text-right">
                   <span class="dash-price-label">Data Freshness:</span>
                   <div class="dash-freshness font-mono text-emerald" id="dash-freshness-status">Fresh (< 7d)</div>
-                </div>
-              </div>
-              <div class="dash-action-buttons">
-                <button type="button" class="btn btn-primary btn-sm" id="dash-btn-analyze">
-                  <span>Analyze Stock</span>
-                </button>
-                <button type="button" class="btn btn-outline btn-sm" id="dash-btn-ask-ai">
-                  <span>Ask AI Assistant</span>
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <!-- Latest Forecast Snapshot -->
-          <div class="card dashboard-card">
-            <div class="card-header">
-              <div>
-                <span class="sub-header-tag">LATEST FORECAST</span>
-                <h3 class="card-title">Directional Outlook</h3>
-                <p class="card-subtitle">Auto-routed through Multi-Agent Ensemble</p>
-              </div>
-              <span class="badge badge-purple" id="dash-model-badge">Ensemble v1</span>
-            </div>
-            <div class="dash-forecast-body">
-              <div class="dash-direction-row">
-                <div class="direction-indicator-badge" id="dash-dir-indicator">
-                  <span class="dir-icon" id="dash-dir-icon">📉</span>
-                  <span class="dir-text text-rose" id="dash-dir-text">DOWN</span>
-                </div>
-                <div class="dash-prob-col">
-                  <div class="prob-row">
-                    <span class="prob-name">Estimated P(DOWN):</span>
-                    <span class="prob-val font-mono text-bold text-rose" id="dash-prob-down-val">56.2%</span>
-                  </div>
-                  <div class="prob-row">
-                    <span class="prob-name">Estimated P(UP):</span>
-                    <span class="prob-val font-mono" id="dash-prob-up-val">43.8%</span>
                   </div>
                 </div>
+                <div class="dash-action-buttons">
+                  <button type="button" class="btn btn-primary btn-sm" id="dash-btn-analyze">
+                    <span>Analyze Stock</span>
+                  </button>
+                  <button type="button" class="btn btn-outline btn-sm" id="dash-btn-ask-ai">
+                    <span>Ask AI Assistant</span>
+                  </button>
+                </div>
               </div>
-              <div class="dash-range-row">
-                <span class="range-caption">1-Session ATR-14 Volatility Band:</span>
-                <span class="range-values font-mono" id="dash-range-band">₹1,858.10 — ₹1,926.10</span>
+            </div>
+
+            <!-- Latest Forecast Snapshot -->
+            <div class="card dashboard-card">
+              <div class="card-header">
+                <div>
+                  <span class="sub-header-tag">LATEST FORECAST</span>
+                  <h3 class="card-title">Directional Outlook</h3>
+                  <p class="card-subtitle">Auto-routed through Multi-Agent Ensemble</p>
+                </div>
+                <span class="badge badge-purple" id="dash-model-badge">Ensemble v1</span>
+              </div>
+              <div class="dash-forecast-body">
+                <div class="dash-direction-row">
+                  <div class="direction-indicator-badge" id="dash-dir-indicator">
+                    <span class="dir-icon" id="dash-dir-icon">📉</span>
+                    <span class="dir-text text-rose" id="dash-dir-text">DOWN</span>
+                  </div>
+                  <div class="dash-prob-col">
+                    <div class="prob-row">
+                      <span class="prob-name">Estimated P(DOWN):</span>
+                      <span class="prob-val font-mono text-bold text-rose" id="dash-prob-down-val">56.2%</span>
+                    </div>
+                    <div class="prob-row">
+                      <span class="prob-name">Estimated P(UP):</span>
+                      <span class="prob-val font-mono" id="dash-prob-up-val">43.8%</span>
+                    </div>
+                  </div>
+                </div>
+                <div class="dash-range-row">
+                  <span class="range-caption">1-Session ATR-14 Volatility Band:</span>
+                  <span class="range-values font-mono" id="dash-range-band">₹1,858.10 — ₹1,926.10</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- System & Market Status -->
+            <div class="card dashboard-card">
+              <div class="card-header">
+                <div>
+                  <span class="sub-header-tag">SYSTEM STATUS</span>
+                  <h3 class="card-title">Operational Health</h3>
+                  <p class="card-subtitle">Zero data fabrication guarantee</p>
+                </div>
+                <span class="badge badge-info" id="dash-market-session-badge">NSE: Closed</span>
+              </div>
+              <div class="dash-status-list">
+                <div class="dash-status-item">
+                  <span class="status-name">Market Data:</span>
+                  <span class="status-val text-emerald font-mono">yfinance (15m delay)</span>
+                </div>
+                <div class="dash-status-item">
+                  <span class="status-name">Local AI Model:</span>
+                  <span class="status-val text-emerald font-mono">Gemma 3 12B Active</span>
+                </div>
+                <div class="dash-status-item">
+                  <span class="status-name">Audit Database:</span>
+                  <span class="status-val text-emerald font-mono">SQLite Immutable</span>
+                </div>
+                <div class="dash-status-item">
+                  <span class="status-name">Next NSE Session:</span>
+                  <span class="status-val font-mono" id="dash-next-session">Mon 09:15 IST</span>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- System & Market Status -->
-          <div class="card dashboard-card">
+          <!-- Dashboard Charts & Major Drivers -->
+          <div class="dashboard-grid-two">
+            <!-- Price Trend & Forecast Alignment -->
+            <div class="card" id="dashboard-chart-card">
+              <div class="card-header chart-card-header">
+                <div>
+                  <h3 class="card-title" id="dash-chart-title">Interactive Market Chart & Live Forecast</h3>
+                  <p class="card-subtitle" id="dash-chart-subtitle">Historical market closing prices (~15m delay) &bull;
+                    Hover for date, series &amp; price</p>
+                </div>
+                <div class="chart-zoom-group">
+                  <button type="button" class="btn-chart-control" id="btn-chart-zoom-in" title="Zoom in">+</button>
+                  <button type="button" class="btn-chart-control" id="btn-chart-zoom-out"
+                    title="Zoom out">&minus;</button>
+                  <button type="button" class="btn-chart-control" id="btn-chart-reset"
+                    title="Reset zoom">&#8635;</button>
+                </div>
+              </div>
+
+              <!-- Chart Toolbar: Instrument selector & Time Range buttons -->
+              <div class="chart-controls-bar">
+                <div class="chart-instrument-pills" id="chart-instrument-pills">
+                  <button type="button" class="chart-pill-btn active" data-symbol="BHARTIARTL">BHARTIARTL</button>
+                  <button type="button" class="chart-pill-btn" data-symbol="TCS">TCS</button>
+                  <button type="button" class="chart-pill-btn" data-symbol="NIFTY_50">NIFTY 50</button>
+                  <button type="button" class="chart-pill-btn" data-symbol="NIFTY_TELECOMMUNICATIONS">NIFTY
+                    TELECOM</button>
+                </div>
+                <div class="chart-range-pills" id="chart-range-pills">
+                  <button type="button" class="chart-pill-btn" data-range="today">Today</button>
+                  <button type="button" class="chart-pill-btn" data-range="5d">5D</button>
+                  <button type="button" class="chart-pill-btn" data-range="1m">1M</button>
+                  <button type="button" class="chart-pill-btn active" data-range="6m">6M</button>
+                  <button type="button" class="chart-pill-btn" data-range="1y">1Y</button>
+                </div>
+              </div>
+
+              <div class="interactive-chart-wrapper" id="dash-chart-container">
+                <!-- Interactive SVG Trend Chart -->
+                <svg viewBox="0 0 760 265" class="trend-svg" id="dash-trend-svg" aria-label="Interactive Market Chart"
+                  style="width:100%; height:265px; display:block;">
+                  <!-- Populated dynamically by app.js renderInteractiveChart -->
+                </svg>
+
+                <!-- Floating Hover Tooltip -->
+                <div class="chart-tooltip-floating" id="chart-tooltip">
+                  <div class="chart-tooltip-title" id="tooltip-instrument">BHARTIARTL</div>
+                  <div class="chart-tooltip-row"><span>Date:</span> <strong id="tooltip-time"
+                      class="font-mono">--</strong></div>
+                  <div class="chart-tooltip-row" id="tooltip-price-row"><span>Actual Price:</span> <strong
+                      id="tooltip-price" class="font-mono">--</strong></div>
+                  <div class="chart-tooltip-row" id="tooltip-change-row"><span>Change:</span> <strong
+                      id="tooltip-change" class="font-mono">--</strong></div>
+                  <div class="chart-tooltip-row" id="tooltip-forecast-row" style="display:none;"><span
+                      id="tooltip-forecast-label">AI Direction Forecast:</span> <strong id="tooltip-forecast"
+                      class="font-mono">--</strong></div>
+                  <div class="chart-tooltip-row" id="tooltip-origin-row" style="display:none;"><span>Origin /
+                      Outcome:</span> <strong id="tooltip-origin" class="font-mono">--</strong></div>
+                </div>
+              </div>
+
+              <!-- Historical Directional Prediction Alternative Ribbon -->
+              <div class="chart-direction-ribbon" id="chart-direction-ribbon" style="display:none;"
+                aria-label="Historical AI Directional Predictions"></div>
+
+              <!-- Chart Footer Status & Legend -->
+              <div class="chart-status-footer">
+                <div class="chart-legend-row" id="chart-legend-row">
+                  <span class="legend-item"><span class="legend-line legend-line-actual"></span> Actual Price</span>
+                  <span class="legend-item" id="legend-historical-predictions"><span
+                      class="legend-line legend-line-predicted"></span> Historical AI Predictions (Prob %)</span>
+                  <span class="legend-item" id="legend-historical-numerical" style="display:none;"><span
+                      class="legend-line legend-line-predicted"></span> Historical AI Predictions</span>
+                  <span class="legend-item" id="legend-latest-direction"><span class="legend-dir-swatch"
+                      id="legend-dir-swatch">&uarr;/&darr;</span> AI Direction Forecast</span>
+                  <span class="chart-numerical-note" id="chart-numerical-note">Numerical Price Forecast:
+                    Unavailable</span>
+                  <span class="chart-forecast-status" id="chart-forecast-status"></span>
+                </div>
+                <div class="chart-connection-meta" id="chart-connection-status">
+                  <span id="chart-last-updated-text">Last updated: Just now</span> &bull; <span
+                    id="chart-provider-note">yfinance (15m delayed)</span>
+                </div>
+              </div>
+            </div>
+
+            <!-- Top Verified Market Factors -->
+            <div class="card">
+              <div class="card-header">
+                <div>
+                  <h3 class="card-title">Major Drivers & Catalysts</h3>
+                  <p class="card-subtitle">Synthesized from quantitative momentum and verified policy updates</p>
+                </div>
+                <button type="button" class="btn btn-outline btn-sm" id="btn-dash-why-factors">
+                  <span>Why this prediction? →</span>
+                </button>
+              </div>
+              <div class="dash-factors-body">
+                <div class="factor-group">
+                  <h4 class="factor-subhead text-emerald">Positive Drivers</h4>
+                  <ul class="clean-factor-list" id="dash-pos-factors">
+                    <li>Strong telecom subscriber additions and 5G ARPU expansion momentum.</li>
+                    <li>Long-term price positioning maintained well above the 200-day moving average.</li>
+                  </ul>
+                </div>
+                <div class="factor-group" style="margin-top: 1rem;">
+                  <h4 class="factor-subhead text-rose">Downside Risks & Headwinds</h4>
+                  <ul class="clean-factor-list" id="dash-neg-factors">
+                    <li>Short-term technical momentum indicators (MACD/ROC) show temporary mean-reversion pressure.</li>
+                    <li>Upcoming regulatory AGR hearing and spectrum fee installment schedule scrutiny.</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Quick Instrument Catalog Grid -->
+          <div class="card" style="margin-top: 1.5rem;">
             <div class="card-header">
               <div>
-                <span class="sub-header-tag">SYSTEM STATUS</span>
-                <h3 class="card-title">Operational Health</h3>
-                <p class="card-subtitle">Zero data fabrication guarantee</p>
+                <h3 class="card-title">Tracked Instruments & Capability Directory</h3>
+                <p class="card-subtitle">Transparent readiness status for Indian equities and benchmark indices</p>
               </div>
-              <span class="badge badge-info" id="dash-market-session-badge">NSE: Closed</span>
             </div>
-            <div class="dash-status-list">
-              <div class="dash-status-item">
-                <span class="status-name">Market Data:</span>
-                <span class="status-val text-emerald font-mono">yfinance (15m delay)</span>
-              </div>
-              <div class="dash-status-item">
-                <span class="status-name">Local AI Model:</span>
-                <span class="status-val text-emerald font-mono">Gemma 3 12B Active</span>
-              </div>
-              <div class="dash-status-item">
-                <span class="status-name">Audit Database:</span>
-                <span class="status-val text-emerald font-mono">SQLite Immutable</span>
-              </div>
-              <div class="dash-status-item">
-                <span class="status-name">Next NSE Session:</span>
-                <span class="status-val font-mono" id="dash-next-session">Mon 09:15 IST</span>
-              </div>
+            <div class="instrument-catalog-grid" id="dash-catalog-grid">
+              <!-- Dynamic instrument catalog cards -->
             </div>
           </div>
-        </div>
-
-        <!-- Dashboard Charts & Major Drivers -->
-        <div class="dashboard-grid-two">
-          <!-- Price Trend & Forecast Alignment -->
-          <div class="card" id="dashboard-chart-card">
-            <div class="card-header chart-card-header">
-              <div>
-                <h3 class="card-title" id="dash-chart-title">Interactive Market Chart & Live Forecast</h3>
-                <p class="card-subtitle" id="dash-chart-subtitle">Historical market closing prices (~15m delay) &bull; Hover for date, series &amp; price</p>
-              </div>
-              <div class="chart-zoom-group">
-                <button type="button" class="btn-chart-control" id="btn-chart-zoom-in" title="Zoom in">+</button>
-                <button type="button" class="btn-chart-control" id="btn-chart-zoom-out" title="Zoom out">&minus;</button>
-                <button type="button" class="btn-chart-control" id="btn-chart-reset" title="Reset zoom">&#8635;</button>
-              </div>
-            </div>
-
-            <!-- Chart Toolbar: Instrument selector & Time Range buttons -->
-            <div class="chart-controls-bar">
-              <div class="chart-instrument-pills" id="chart-instrument-pills">
-                <button type="button" class="chart-pill-btn active" data-symbol="BHARTIARTL">BHARTIARTL</button>
-                <button type="button" class="chart-pill-btn" data-symbol="TCS">TCS</button>
-                <button type="button" class="chart-pill-btn" data-symbol="NIFTY_50">NIFTY 50</button>
-                <button type="button" class="chart-pill-btn" data-symbol="NIFTY_TELECOMMUNICATIONS">NIFTY TELECOM</button>
-              </div>
-              <div class="chart-range-pills" id="chart-range-pills">
-                <button type="button" class="chart-pill-btn" data-range="today">Today</button>
-                <button type="button" class="chart-pill-btn" data-range="5d">5D</button>
-                <button type="button" class="chart-pill-btn active" data-range="1m">1M</button>
-                <button type="button" class="chart-pill-btn" data-range="6m">6M</button>
-                <button type="button" class="chart-pill-btn" data-range="1y">1Y</button>
-              </div>
-            </div>
-
-            <div class="interactive-chart-wrapper" id="dash-chart-container">
-              <!-- Interactive SVG Trend Chart -->
-              <svg viewBox="0 0 700 240" class="trend-svg" id="dash-trend-svg" aria-label="Interactive Market Chart" style="width:100%; height:240px; display:block;">
-                <!-- Populated dynamically by app.js renderInteractiveChart -->
-              </svg>
-
-              <!-- Floating Hover Tooltip -->
-              <div class="chart-tooltip-floating" id="chart-tooltip">
-                <div class="chart-tooltip-title" id="tooltip-instrument">BHARTIARTL</div>
-                <div class="chart-tooltip-row"><span>Date:</span> <strong id="tooltip-time" class="font-mono">--</strong></div>
-                <div class="chart-tooltip-row" id="tooltip-price-row"><span>Actual Price:</span> <strong id="tooltip-price" class="font-mono">--</strong></div>
-                <div class="chart-tooltip-row" id="tooltip-change-row"><span>Change:</span> <strong id="tooltip-change" class="font-mono">--</strong></div>
-                <div class="chart-tooltip-row" id="tooltip-forecast-row" style="display:none;"><span id="tooltip-forecast-label">AI Direction Forecast:</span> <strong id="tooltip-forecast" class="font-mono">--</strong></div>
-                <div class="chart-tooltip-row" id="tooltip-origin-row" style="display:none;"><span>Origin / Outcome:</span> <strong id="tooltip-origin" class="font-mono">--</strong></div>
-              </div>
-            </div>
-
-            <!-- Historical Directional Prediction Alternative Ribbon -->
-            <div class="chart-direction-ribbon" id="chart-direction-ribbon" style="display:none;" aria-label="Historical AI Directional Predictions"></div>
-
-            <!-- Chart Footer Status & Legend -->
-            <div class="chart-status-footer">
-              <div class="chart-legend-row" id="chart-legend-row">
-                <span class="legend-item"><span class="legend-line legend-line-actual"></span> Actual Price</span>
-                <span class="legend-item" id="legend-historical-numerical" style="display:none;"><span class="legend-line legend-line-predicted"></span> Historical AI Predictions</span>
-                <span class="legend-item" id="legend-latest-direction"><span class="legend-dir-swatch" id="legend-dir-swatch">&uarr;/&darr;</span> Latest AI Direction Forecast</span>
-                <span class="chart-numerical-note" id="chart-numerical-note">Numerical next-session price forecast: Unavailable</span>
-                <span class="chart-forecast-status" id="chart-forecast-status"></span>
-              </div>
-              <div class="chart-connection-meta" id="chart-connection-status">
-                <span id="chart-last-updated-text">Last updated: Just now</span> &bull; <span id="chart-provider-note">yfinance (15m delayed)</span>
-              </div>
-            </div>
-          </div>
-
-          <!-- Top Verified Market Factors -->
-          <div class="card">
-            <div class="card-header">
-              <div>
-                <h3 class="card-title">Major Drivers & Catalysts</h3>
-                <p class="card-subtitle">Synthesized from quantitative momentum and verified policy updates</p>
-              </div>
-              <button type="button" class="btn btn-outline btn-sm" id="btn-dash-why-factors">
-                <span>Why this prediction? →</span>
-              </button>
-            </div>
-            <div class="dash-factors-body">
-              <div class="factor-group">
-                <h4 class="factor-subhead text-emerald">Positive Drivers</h4>
-                <ul class="clean-factor-list" id="dash-pos-factors">
-                  <li>Strong telecom subscriber additions and 5G ARPU expansion momentum.</li>
-                  <li>Long-term price positioning maintained well above the 200-day moving average.</li>
-                </ul>
-              </div>
-              <div class="factor-group" style="margin-top: 1rem;">
-                <h4 class="factor-subhead text-rose">Downside Risks & Headwinds</h4>
-                <ul class="clean-factor-list" id="dash-neg-factors">
-                  <li>Short-term technical momentum indicators (MACD/ROC) show temporary mean-reversion pressure.</li>
-                  <li>Upcoming regulatory AGR hearing and spectrum fee installment schedule scrutiny.</li>
-                </ul>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Quick Instrument Catalog Grid -->
-        <div class="card" style="margin-top: 1.5rem;">
-          <div class="card-header">
-            <div>
-              <h3 class="card-title">Tracked Instruments & Capability Directory</h3>
-              <p class="card-subtitle">Transparent readiness status for Indian equities and benchmark indices</p>
-            </div>
-          </div>
-          <div class="instrument-catalog-grid" id="dash-catalog-grid">
-            <!-- Dynamic instrument catalog cards -->
-          </div>
-        </div>
       </section>
 
       <!-- ================================================================= -->
       <!-- TAB 2: PREDICTION ENGINE                                         -->
       <!-- ================================================================= -->
       <section class="tab-panel" id="tab-panel-predict" role="tabpanel" aria-labelledby="tab-btn-predict">
-        
+
         <!-- Search and Configuration Card -->
         <div class="card search-card">
           <div class="card-header">
             <div>
               <h2 class="card-title">Run Directional Stock Forecast</h2>
-              <p class="card-subtitle">Select an instrument to request analysis. The platform automatically selects the verified production model.</p>
+              <p class="card-subtitle">Select an instrument to request analysis. The platform automatically selects the
+                verified production model.</p>
             </div>
             <div class="philosophy-badge" title="Automated Architectural Pipeline">
               <code>AUTOMATIC MODEL ROUTING</code>
@@ -318,18 +345,9 @@
                 </label>
                 <div class="input-with-icon">
                   <span class="input-icon">🔍</span>
-                  <input 
-                    type="text" 
-                    id="symbol-input" 
-                    name="symbol" 
-                    class="form-input text-uppercase" 
-                    placeholder="Enter NSE ticker (e.g. BHARTIARTL)"
-                    required 
-                    autocomplete="off"
-                    spellcheck="false"
-                    maxlength="30"
-                    aria-describedby="symbol-error"
-                  >
+                  <input type="text" id="symbol-input" name="symbol" class="form-input text-uppercase"
+                    placeholder="Enter NSE ticker (e.g. BHARTIARTL)" required autocomplete="off" spellcheck="false"
+                    maxlength="30" aria-describedby="symbol-error">
                 </div>
                 <div id="symbol-error" class="input-error" role="alert" aria-live="polite"></div>
               </div>
@@ -348,27 +366,32 @@
             <div class="quick-chips-row">
               <span class="chips-label">Quick Select Instruments:</span>
               <div class="chips-group" id="quick-ticker-chips">
-                <button type="button" class="chip chip-supported" data-symbol="BHARTIARTL" title="Supported & Ready: Validated production models available">
+                <button type="button" class="chip chip-supported" data-symbol="BHARTIARTL"
+                  title="Supported & Ready: Validated production models available">
                   <span class="chip-status-dot supported"></span>
                   <span class="chip-symbol">BHARTIARTL</span>
                   <span class="chip-badge badge-supported">Ready</span>
                 </button>
-                <button type="button" class="chip chip-supported" data-symbol="TCS" title="Supported & Ready: Validated production models available">
+                <button type="button" class="chip chip-supported" data-symbol="TCS"
+                  title="Supported & Ready: Validated production models available">
                   <span class="chip-status-dot supported"></span>
                   <span class="chip-symbol">TCS</span>
                   <span class="chip-badge badge-supported">Ready</span>
                 </button>
-                <button type="button" class="chip chip-blocked" data-symbol="RELIANCE" title="Unsupported by Current Model: Dedicated training required">
+                <button type="button" class="chip chip-blocked" data-symbol="RELIANCE"
+                  title="Unsupported by Current Model: Dedicated training required">
                   <span class="chip-status-dot blocked"></span>
                   <span class="chip-symbol">RELIANCE</span>
                   <span class="chip-badge badge-blocked">No Model</span>
                 </button>
-                <button type="button" class="chip chip-supported" data-symbol="NIFTY_TELECOMMUNICATIONS" title="Supported & Ready: Validated sectoral index model available">
+                <button type="button" class="chip chip-supported" data-symbol="NIFTY_TELECOMMUNICATIONS"
+                  title="Supported & Ready: Validated sectoral index model available">
                   <span class="chip-status-dot supported"></span>
                   <span class="chip-symbol">NIFTY_TELECOM</span>
                   <span class="chip-badge badge-supported">Ready</span>
                 </button>
-                <button type="button" class="chip chip-supported" data-symbol="NIFTY_50" title="Supported & Ready: Validated broad-market index model available">
+                <button type="button" class="chip chip-supported" data-symbol="NIFTY_50"
+                  title="Supported & Ready: Validated broad-market index model available">
                   <span class="chip-status-dot supported"></span>
                   <span class="chip-symbol">NIFTY 50</span>
                   <span class="chip-badge badge-supported">Ready</span>
@@ -386,43 +409,41 @@
                 <div class="form-row-grid">
                   <div class="form-group">
                     <label for="model-select" class="form-label">Automated Model Pipeline</label>
-                    <div class="routing-summary-box" style="padding: 0.65rem 0.85rem; background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: 6px; font-size: 0.875rem; color: var(--text-main);">
-                      <span class="badge badge-purple" id="automated-routing-badge" style="margin-right: 0.5rem;">Automated Routing</span>
+                    <div class="routing-summary-box"
+                      style="padding: 0.65rem 0.85rem; background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: 6px; font-size: 0.875rem; color: var(--text-main);">
+                      <span class="badge badge-purple" id="automated-routing-badge"
+                        style="margin-right: 0.5rem;">Automated Routing</span>
                       <span>Evaluated Multi-Agent Ensemble (Quantitative ML + Gemma 3 12B)</span>
                     </div>
                     <input type="hidden" id="model-select" name="model_name" value="auto">
-                    <span class="form-hint">The system automatically routes requests to the evaluated production pipeline. Manual override dropdowns are disabled to ensure model governance.</span>
+                    <span class="form-hint">The system automatically routes requests to the evaluated production
+                      pipeline. Manual override dropdowns are disabled to ensure model governance.</span>
                   </div>
                   <!-- Ensemble Custom Weights -->
                   <div class="form-group" id="ensemble-weights-group">
                     <label class="form-label" for="ml-weight-slider">
-                      Ensemble Weight Calibration: <span id="weight-display" class="font-mono text-bold">70% ML / 30% LLM</span>
+                      Ensemble Weight Calibration: <span id="weight-display" class="font-mono text-bold">70% ML / 30%
+                        LLM</span>
                     </label>
-                    <input 
-                      type="range" 
-                      id="ml-weight-slider" 
-                      name="ml_weight" 
-                      min="0" 
-                      max="100" 
-                      value="70" 
-                      step="5" 
-                      class="form-range"
-                      aria-label="Quantitative ML weight percentage"
-                    >
+                    <input type="range" id="ml-weight-slider" name="ml_weight" min="0" max="100" value="70" step="5"
+                      class="form-range" aria-label="Quantitative ML weight percentage">
                   </div>
                 </div>
                 <div class="form-row-grid" style="margin-top: 1rem;">
                   <div class="form-group">
                     <label for="lookback-days-input" class="form-label">Historical Warmup Lookback (days)</label>
-                    <input type="number" id="lookback-days-input" name="lookback_days" class="form-input" value="1825" min="35" max="3650">
+                    <input type="number" id="lookback-days-input" name="lookback_days" class="form-input" value="1825"
+                      min="35" max="3650">
                   </div>
                   <div class="form-group">
                     <label for="max-stale-days-input" class="form-label">Maximum Staleness (days)</label>
-                    <input type="number" id="max-stale-days-input" name="max_stale_days" class="form-input" value="7" min="1" max="90">
+                    <input type="number" id="max-stale-days-input" name="max_stale_days" class="form-input" value="7"
+                      min="1" max="90">
                   </div>
                   <div class="form-group flex-row align-center" style="padding-top: 1.75rem;">
                     <input type="checkbox" id="persist-checkbox" name="persist" checked class="form-checkbox">
-                    <label for="persist-checkbox" class="checkbox-label">Log prediction to immutable audit database</label>
+                    <label for="persist-checkbox" class="checkbox-label">Log prediction to immutable audit
+                      database</label>
                   </div>
                 </div>
               </div>
@@ -451,7 +472,7 @@
         <!-- RESULTS CONTAINER                                               -->
         <!-- =============================================================== -->
         <div id="prediction-results-container" class="results-container" style="display: none;">
-          
+
           <!-- Blocked Instrument Educational Callout -->
           <div class="card result-card blocked-card" id="result-blocked-card" style="display: none;">
             <div class="blocked-header">
@@ -503,7 +524,8 @@
               <div class="forecast-horizon-box">
                 <span class="horizon-title">Forecast Horizon</span>
                 <span class="horizon-val" id="res-forecast-horizon">Next Trading Session (Close-to-Close)</span>
-                <span class="distinction-meta" id="res-forecast-meta" style="display: none;">Target Price: Unsupported / Not Modeled</span>
+                <span class="distinction-meta" id="res-forecast-meta" style="display: none;">Target Price: Unsupported /
+                  Not Modeled</span>
               </div>
             </div>
 
@@ -514,7 +536,8 @@
                 <span class="reason-title">Forecast Rationale & Key Signals</span>
               </div>
               <p class="reason-text" id="res-primary-reason-text">
-                Calculating rationale grounded in model feature matrix, momentum indicators, and verified regulatory updates...
+                Calculating rationale grounded in model feature matrix, momentum indicators, and verified regulatory
+                updates...
               </p>
             </div>
 
@@ -562,7 +585,11 @@
                   <div class="warning-content">
                     <span class="warning-badge">UNCALIBRATED RAW MODEL SCORE</span>
                     <p class="warning-text" id="res-uncalibrated-text">
-                      Reported holdout comparisons did not establish a statistically significant improvement. Raw model probabilities are uncalibrated and performed worse than the constant 0.50 probability baseline on the reported holdout Brier-score comparison (candidate Brier 0.2556 vs. reference Brier 0.2500). Raw model probabilities are uncalibrated and reflect tree leaf frequency or ensemble heuristics. Do not interpret as calibrated confidence.
+                      Reported holdout comparisons did not establish a statistically significant improvement. Raw model
+                      probabilities are uncalibrated and performed worse than the constant 0.50 probability baseline on
+                      the reported holdout Brier-score comparison (candidate Brier 0.2556 vs. reference Brier 0.2500).
+                      Raw model probabilities are uncalibrated and reflect tree leaf frequency or ensemble heuristics.
+                      Do not interpret as calibrated confidence.
                     </p>
                   </div>
                 </div>
@@ -623,7 +650,8 @@
                 <span class="why-icon">🔍</span>
                 <div>
                   <h4 class="why-title">Why This Prediction? (Evidence Breakdown)</h4>
-                  <p class="why-subtitle">Transparent attribution distinguishing quantitative model signals from qualitative contextual AI reasoning.</p>
+                  <p class="why-subtitle">Transparent attribution distinguishing quantitative model signals from
+                    qualitative contextual AI reasoning.</p>
                 </div>
               </div>
 
@@ -640,7 +668,8 @@
                 <div class="why-item">
                   <span class="why-item-label">Quantitative Technical Evidence</span>
                   <div class="why-item-content" id="why-technical-content">
-                    37 technical features evaluated. Momentum and volatility metrics indicate consistent directional pressure.
+                    37 technical features evaluated. Momentum and volatility metrics indicate consistent directional
+                    pressure.
                   </div>
                 </div>
 
@@ -671,20 +700,24 @@
               <div class="limitations-grid">
                 <div class="limitation-item">
                   <span class="limitation-label">Direction Only:</span>
-                  <span class="limitation-desc">Forecasts binary return sign only. Opening/closing prices, target prices, and trade durations are unsupported.</span>
+                  <span class="limitation-desc">Forecasts binary return sign only. Opening/closing prices, target
+                    prices, and trade durations are unsupported.</span>
                 </div>
                 <div class="limitation-item">
                   <span class="limitation-label">Uncalibrated:</span>
-                  <span class="limitation-desc">Probabilities reflect raw tree leaf splits; holdout Brier score (0.2556) is worse than 0.50 reference.</span>
+                  <span class="limitation-desc">Probabilities reflect raw tree leaf splits; holdout Brier score (0.2556)
+                    is worse than 0.50 reference.</span>
                 </div>
                 <div class="limitation-item">
                   <span class="limitation-label">Symbol Specific:</span>
-                  <span class="limitation-desc">Trained on BHARTIARTL. Cannot be transferred to other equities or sectoral indices.</span>
+                  <span class="limitation-desc">Trained on BHARTIARTL. Cannot be transferred to other equities or
+                    sectoral indices.</span>
                 </div>
               </div>
               <div class="next-action-bar">
                 <span class="next-action-tag">Recommended Next Action:</span>
-                <span class="next-action-text" id="res-next-action-text">Review historical prediction performance and verified outcomes in the History tab.</span>
+                <span class="next-action-text" id="res-next-action-text">Review historical prediction performance and
+                  verified outcomes in the History tab.</span>
               </div>
             </div>
 
@@ -703,7 +736,7 @@
 
           <!-- Multi-Column Breakdown Cards (Technical Details) -->
           <div class="breakdown-grid">
-            
+
             <!-- Column 1: Quantitative ML Model Signals -->
             <div class="card breakdown-card" id="ml-breakdown-card">
               <div class="breakdown-header">
@@ -712,7 +745,7 @@
                 </h3>
                 <span class="badge badge-info" id="ml-model-tag">37-Feature Matrix</span>
               </div>
-              
+
               <div class="breakdown-body">
                 <div class="data-pair-list">
                   <div class="data-pair">
@@ -770,7 +803,8 @@
                 <!-- LLM Summary Paragraph -->
                 <div class="llm-summary-box">
                   <h4 class="factor-heading">Reasoning Summary</h4>
-                  <p class="llm-summary-text" id="llm-summary-text">No qualitative reasoning available for this model selection.</p>
+                  <p class="llm-summary-text" id="llm-summary-text">No qualitative reasoning available for this model
+                    selection.</p>
                 </div>
 
                 <!-- Positive Catalysts -->
@@ -810,7 +844,8 @@
                 <div class="data-pair-list">
                   <div class="data-pair">
                     <span class="data-key">Audit Record ID:</span>
-                    <span class="data-val font-mono text-truncate" id="audit-id-val" title="Click to copy UUID">--</span>
+                    <span class="data-val font-mono text-truncate" id="audit-id-val"
+                      title="Click to copy UUID">--</span>
                   </div>
                   <div class="data-pair">
                     <span class="data-key">Total Bars Fetched:</span>
@@ -833,7 +868,8 @@
                 <div class="legal-disclaimer-box">
                   <h4 class="factor-heading">Research & Compliance Disclosure</h4>
                   <p class="disclaimer-text" id="audit-disclaimer-text">
-                    This forecast is for quantitative academic and decision-support research only. It does not constitute investment advice or return guarantees.
+                    This forecast is for quantitative academic and decision-support research only. It does not
+                    constitute investment advice or return guarantees.
                   </p>
                 </div>
               </div>
@@ -845,7 +881,8 @@
         <div class="empty-state-card" id="predict-empty-state">
           <div class="empty-state-icon">⚡</div>
           <h3 class="empty-state-title">Ready for Directional Market Forecasting</h3>
-          <p class="empty-state-text">Enter an NSE equity ticker above or click one of the quick-chips to execute real-time model inference.</p>
+          <p class="empty-state-text">Enter an NSE equity ticker above or click one of the quick-chips to execute
+            real-time model inference.</p>
         </div>
       </section>
 
@@ -857,7 +894,8 @@
           <div class="card-header">
             <div>
               <h2 class="card-title">Immutable Prediction Audit History</h2>
-              <p class="card-subtitle">Every prediction is permanently logged prior to market outcome. Verified outcomes are linked automatically via SQLite foreign keys.</p>
+              <p class="card-subtitle">Every prediction is permanently logged prior to market outcome. Verified outcomes
+                are linked automatically via SQLite foreign keys.</p>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-history">
               <span>Refresh History</span>
@@ -865,15 +903,20 @@
           </div>
 
           <!-- Comparative Model Performance Summary -->
-          <div class="card mb-4" id="model-comparison-card" style="background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
-              <h3 style="font-size: 1rem; font-weight: 600; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+          <div class="card mb-4" id="model-comparison-card"
+            style="background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
+            <div
+              style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
+              <h3
+                style="font-size: 1rem; font-weight: 600; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
                 <span>⚖️</span> Comparative Model Performance (ML vs. LLM vs. Ensemble)
               </h3>
-              <span id="comparison-lift-badge" class="badge badge-info" style="font-size: 0.75rem;">Awaiting Verified Sessions</span>
+              <span id="comparison-lift-badge" class="badge badge-info" style="font-size: 0.75rem;">Awaiting Verified
+                Sessions</span>
             </div>
             <div class="table-container" style="margin-bottom: 0.5rem;">
-              <table class="data-table" id="comparison-table" style="font-size: 0.85rem;" aria-label="Comparative Model Evaluation Table">
+              <table class="data-table" id="comparison-table" style="font-size: 0.85rem;"
+                aria-label="Comparative Model Evaluation Table">
                 <thead>
                   <tr>
                     <th scope="col">Model Architecture</th>
@@ -886,19 +929,22 @@
                 </thead>
                 <tbody id="comparison-table-body">
                   <tr>
-                    <td colspan="6" class="text-center py-4 text-muted">No verified comparison sessions available yet.</td>
+                    <td colspan="6" class="text-center py-4 text-muted">No verified comparison sessions available yet.
+                    </td>
                   </tr>
                 </tbody>
               </table>
             </div>
-            <div id="comparison-pairwise-text" style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.5;"></div>
+            <div id="comparison-pairwise-text" style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.5;">
+            </div>
           </div>
 
           <!-- History Filter Bar -->
           <div class="filter-bar">
             <div class="filter-group">
               <label for="history-symbol-filter" class="filter-label">Filter Ticker:</label>
-              <input type="text" id="history-symbol-filter" class="form-input form-input-sm text-uppercase" placeholder="e.g. BHARTIARTL or RELIANCE">
+              <input type="text" id="history-symbol-filter" class="form-input form-input-sm text-uppercase"
+                placeholder="e.g. BHARTIARTL or RELIANCE">
             </div>
             <div class="filter-group">
               <label for="history-model-filter" class="filter-label">Filter Model:</label>
@@ -961,7 +1007,8 @@
           <div class="card-header">
             <div>
               <h2 class="card-title">Market Events & Policy Updates</h2>
-              <p class="card-subtitle">Official policy announcements and regulatory circulars ingested from Reserve Bank of India (RBI) and SEBI feeds with point-in-time deduplication.</p>
+              <p class="card-subtitle">Official policy announcements and regulatory circulars ingested from Reserve Bank
+                of India (RBI) and SEBI feeds with point-in-time deduplication.</p>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-events">
               <span>Refresh Events</span>
@@ -979,7 +1026,8 @@
 
           <!-- Events Search Input -->
           <div class="events-search-bar" style="margin-bottom: 1rem;">
-            <input type="text" id="events-search-input" class="form-input form-input-sm" placeholder="Search event titles, policies, circulars...">
+            <input type="text" id="events-search-input" class="form-input form-input-sm"
+              placeholder="Search event titles, policies, circulars...">
           </div>
 
           <!-- Events Grid -->
@@ -997,7 +1045,8 @@
           <div class="card-header">
             <div>
               <h2 class="card-title">System Health & Dependency Readiness</h2>
-              <p class="card-subtitle">Real-time status of underlying prediction pipelines, SQLite database storage, model registry, and local Ollama runtime.</p>
+              <p class="card-subtitle">Real-time status of underlying prediction pipelines, SQLite database storage,
+                model registry, and local Ollama runtime.</p>
             </div>
             <button type="button" class="btn btn-secondary btn-sm" id="btn-refresh-health">
               <span>Refresh Diagnostics</span>
@@ -1010,7 +1059,8 @@
               <span class="health-large-icon" id="health-hero-icon">⚡</span>
               <div>
                 <h3 class="health-hero-title" id="health-hero-title">System Status: Checking...</h3>
-                <p class="health-hero-desc" id="health-hero-desc">Connecting to FastAPI health endpoint (/api/health)...</p>
+                <p class="health-hero-desc" id="health-hero-desc">Connecting to FastAPI health endpoint (/api/health)...
+                </p>
               </div>
             </div>
             <div class="health-timestamp font-mono" id="health-last-evaluated">Last Evaluated: --</div>
@@ -1025,7 +1075,8 @@
           <div class="security-card">
             <h4 class="security-title">Architectural Safety & Privacy Guarantee</h4>
             <p class="security-text">
-              Lightweight diagnostics only. No internal credentials, file system paths, or private model parameters exposed.
+              Lightweight diagnostics only. No internal credentials, file system paths, or private model parameters
+              exposed.
             </p>
           </div>
         </div>
@@ -1052,9 +1103,10 @@
   <!-- ===================================================================== -->
   <!-- PERSISTENT CHAT ASSISTANT DRAWER & FLOATING DOCK                      -->
   <!-- ===================================================================== -->
-  
+
   <!-- Floating Chat Assistant Toggle Button (Accessible on all pages) -->
-  <button type="button" id="btn-open-chat" class="floating-chat-btn" aria-label="Open Market Chat Assistant" title="Ask AI Market Assistant">
+  <button type="button" id="btn-open-chat" class="floating-chat-btn" aria-label="Open Market Chat Assistant"
+    title="Ask AI Market Assistant">
     <span class="chat-btn-icon">💬</span>
     <span class="chat-btn-label">AI Assistant</span>
     <span class="chat-pulse-indicator"></span>
@@ -1076,17 +1128,22 @@
     <!-- Quick Prompt Suggestions Bar -->
     <div class="chat-prompts-bar">
       <button type="button" class="chat-prompt-pill" data-prompt="Why is TCS blocked?">Why is TCS blocked?</button>
-      <button type="button" class="chat-prompt-pill" data-prompt="What is the Repo Rate and how does it affect stocks?">What is Repo Rate?</button>
-      <button type="button" class="chat-prompt-pill" data-prompt="Why does the model predict DOWN for BHARTIARTL?">Explain Current Signal</button>
-      <button type="button" class="chat-prompt-pill" data-prompt="What is the difference between equity and index models?">Index vs Equity</button>
+      <button type="button" class="chat-prompt-pill"
+        data-prompt="What is the Repo Rate and how does it affect stocks?">What is Repo Rate?</button>
+      <button type="button" class="chat-prompt-pill"
+        data-prompt="Why does the model predict DOWN for BHARTIARTL?">Explain Current Signal</button>
+      <button type="button" class="chat-prompt-pill"
+        data-prompt="What is the difference between equity and index models?">Index vs Equity</button>
     </div>
 
     <!-- Message History Stream -->
     <div id="chat-messages-container" class="chat-messages-container">
       <div class="chat-message assistant">
         <div class="message-bubble">
-          <p>Hello. I am your AI Market Assistant. I can help explain directional forecasts, market terminology (like Repo Rate or Inflation), regulatory announcements, and instrument capabilities.</p>
-          <p style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">How can I assist your market analysis today?</p>
+          <p>Hello. I am your AI Market Assistant. I can help explain directional forecasts, market terminology (like
+            Repo Rate or Inflation), regulatory announcements, and instrument capabilities.</p>
+          <p style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">How can I assist your market
+            analysis today?</p>
         </div>
         <span class="message-time">Platform Assistant</span>
       </div>
@@ -1095,7 +1152,8 @@
     <!-- Chat Input Area -->
     <form id="chat-input-form" class="chat-input-form">
       <div class="chat-input-wrapper">
-        <input type="text" id="chat-input-text" class="chat-input-field" placeholder="Ask about stocks, forecasts, terms..." maxlength="1000" autocomplete="off">
+        <input type="text" id="chat-input-text" class="chat-input-field"
+          placeholder="Ask about stocks, forecasts, terms..." maxlength="1000" autocomplete="off">
         <button type="submit" id="btn-chat-send" class="btn-chat-send" aria-label="Send message">
           <span>Send</span>
         </button>
@@ -1107,6 +1165,7 @@
   </aside>
 
   <!-- JavaScript Entry Point -->
-  <script src="/static/js/app.js?v=20261204-light-two-line"></script>
+  <script src="/static/js/app.js?v=20261204-chart-v4"></script>
 </body>
+
 </html>

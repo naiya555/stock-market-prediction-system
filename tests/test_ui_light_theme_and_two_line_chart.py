@@ -54,18 +54,20 @@ def test_light_theme_tokens_and_no_dark_panel_leftovers():
 
 
 def test_chart_legend_and_markup_for_enhanced_market_chart(client: TestClient):
-    """Verify chart HTML legend contains Actual Price, Latest AI Direction Forecast, and unavailability note."""
+    """Verify chart HTML legend contains Actual Price, Historical AI Predictions, AI Direction Forecast, and unavailability note."""
     res = client.get("/ui")
     assert res.status_code == 200
     html = res.text
 
     assert "Actual Price" in html
-    assert "Latest AI Direction Forecast" in html
-    assert "Numerical next-session price forecast: Unavailable" in html
+    assert "Historical AI Predictions (Prob %)" in html
+    assert "AI Direction Forecast" in html
+    assert "Numerical Price Forecast: Unavailable" in html
     assert 'id="chart-forecast-status"' in html
     assert 'id="chart-direction-ribbon"' in html
     assert 'id="legend-historical-numerical" style="display:none;"' in html
     assert 'id="tooltip-origin-row"' in html
+    assert 'class="chart-pill-btn active" data-range="6m"' in html
     assert "20D Average" not in html
     assert "50D Average" not in html
     assert "Historical Close" not in html
@@ -79,7 +81,7 @@ def test_chart_legend_and_markup_for_enhanced_market_chart(client: TestClient):
 
 
 def test_chart_js_enhanced_rendering_and_no_fabricated_forecast(client: TestClient):
-    """Verify chart JS removes volume/SMA series and never fabricates numerical predictions."""
+    """Verify chart JS removes volume/SMA series, isolates probability scale, and never fabricates numerical predictions."""
     js = (STATIC_DIR / "js" / "app.js").read_text(encoding="utf-8")
 
     # Removed indicator & decorative series
@@ -88,14 +90,19 @@ def test_chart_js_enhanced_rendering_and_no_fabricated_forecast(client: TestClie
     assert "volumeHtml" not in js
     assert "chartGradient" not in js
 
-    # Numerical & directional forecast integrity checks
+    # Numerical, probability-axis, and directional forecast integrity checks
     assert "Numerical forecast unavailable" in js
-    assert "Numerical next-session price forecast: Unavailable" in js
+    assert "Numerical Price Forecast: Unavailable" in js
     assert "hasNumericalTarget && hasCompatibleForecastTimestamp" in js
     assert "historical_numerical_available" in js
     assert "historical_predictions" in js
+    assert "showProbAxis" in js
+    assert "chart-hist-prob-line" in js
+    assert "AI Prob" in js
     assert "showDirectionColumn" in js
+    assert "AI Direction Forecast" in js
     assert "Direction only" in js
+    assert "requestSeq" in js
     assert "model_name: 'auto'" in js
 
 

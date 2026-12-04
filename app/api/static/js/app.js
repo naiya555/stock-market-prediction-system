@@ -250,12 +250,14 @@
       return await res.json();
     },
 
-    async fetchChartData(symbol, range = '1m') {
+    async fetchChartData(symbol, range = '6m', externalSignal = null) {
       const query = new URLSearchParams();
       query.set('symbol', symbol);
       query.set('range', range);
       const res = await fetch(`${API_BASE}/predict/chart-data?${query.toString()}`, {
         headers: { 'Accept': 'application/json' },
+        cache: 'no-store',
+        signal: externalSignal || undefined,
       });
       if (!res.ok) {
         throw new Error(`Chart data API error: status ${res.status}`);
@@ -263,8 +265,15 @@
       return await res.json();
     },
 
-    async fetchChartPrediction(symbol, timeoutMs = 90000) {
+    async fetchChartPrediction(symbol, timeoutMs = 90000, externalSignal = null) {
       const controller = new AbortController();
+      if (externalSignal) {
+        if (externalSignal.aborted) {
+          controller.abort();
+        } else {
+          externalSignal.addEventListener('abort', () => controller.abort(), { once: true });
+        }
+      }
       const timer = setTimeout(() => controller.abort(), timeoutMs);
       try {
         const res = await fetch(`${API_BASE}/predict`, {
@@ -408,13 +417,15 @@
   // -------------------------------------------------------------------------
   const ChartState = {
     activeSymbol: 'BHARTIARTL',
-    activeRange: '1m',
+    activeRange: '6m',
     zoomLevel: 1.0,
     data: null,
     prediction: null,
     predictionError: null,
     predictionCache: {},
     refreshIntervalId: null,
+    requestSeq: 0,
+    activeController: null,
   };
 
   function initInteractiveChart() {
@@ -480,23 +491,40 @@
   }
 
   async function loadInteractiveChart() {
+    if (ChartState.activeController) {
+      ChartState.activeController.abort();
+    }
+    const controller = new AbortController();
+    ChartState.activeController = controller;
+    const reqSeq = ++ChartState.requestSeq;
+    const requestedSymbol = ChartState.activeSymbol;
+
     ChartState.error = null;
     ChartState.prediction = null;
     ChartState.predictionError = null;
     try {
-      const chartData = await ApiService.fetchChartData(ChartState.activeSymbol, ChartState.activeRange);
+      const chartData = await ApiService.fetchChartData(requestedSymbol, ChartState.activeRange, controller.signal);
+      if (reqSeq !== ChartState.requestSeq || controller.signal.aborted) return;
       ChartState.data = chartData;
       renderInteractiveChart();
       try {
-        const cachedPrediction = ChartState.predictionCache[ChartState.activeSymbol];
-        ChartState.prediction = cachedPrediction || await ApiService.fetchChartPrediction(ChartState.activeSymbol);
-        ChartState.predictionCache[ChartState.activeSymbol] = ChartState.prediction;
+        const cachedPrediction = ChartState.predictionCache[requestedSymbol];
+        const predResult = cachedPrediction || await ApiService.fetchChartPrediction(requestedSymbol, 90000, controller.signal);
+        if (reqSeq !== ChartState.requestSeq || controller.signal.aborted) return;
+        ChartState.prediction = predResult;
+        ChartState.predictionCache[requestedSymbol] = predResult;
       } catch (predictionError) {
+        if (predictionError && predictionError.name === 'AbortError') return;
+        if (reqSeq !== ChartState.requestSeq) return;
         ChartState.predictionError = predictionError.message || 'Numerical forecast unavailable.';
         console.warn('Failed to load chart prediction:', predictionError);
       }
-      renderInteractiveChart();
+      if (reqSeq === ChartState.requestSeq) {
+        renderInteractiveChart();
+      }
     } catch (e) {
+      if (e && e.name === 'AbortError') return;
+      if (reqSeq !== ChartState.requestSeq) return;
       ChartState.data = null;
       ChartState.error = e.message || 'Chart data could not be loaded.';
       console.warn('Failed to load chart data:', e);
@@ -510,6 +538,7 @@
     const updatedEl = document.getElementById('chart-last-updated-text');
     const noteEl = document.getElementById('chart-provider-note');
     const forecastStatusEl = document.getElementById('chart-forecast-status');
+    const legendHistPredsEl = document.getElementById('legend-historical-predictions');
     const legendHistNumEl = document.getElementById('legend-historical-numerical');
     const legendDirSwatchEl = document.getElementById('legend-dir-swatch');
     const numericalNoteEl = document.getElementById('chart-numerical-note');
@@ -523,7 +552,7 @@
         ribbonEl.style.display = 'none';
       }
       svg.innerHTML = `
-        <text x="350" y="112" fill="#34434c" font-size="14" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+        <text x="380" y="130" fill="#34434c" font-size="14" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
           ${escapeHtml(ChartState.error || `No market observations available for ${ChartState.activeSymbol} in range ${ChartState.activeRange}`)}
         </text>
       `;
@@ -587,10 +616,14 @@
     const hasCompatibleForecastTimestamp = Number.isFinite(forecastTs) && Number.isFinite(lastActualTs) && forecastTs > lastActualTs;
     const hasNumericalTarget = typeof forecastTarget === 'number' && Number.isFinite(forecastTarget);
     const hasHistoricalNumerical = Boolean(data.historical_numerical_available);
+    const histPreds = Array.isArray(data.historical_predictions) ? data.historical_predictions : [];
 
     // Legend & explicit numerical forecast availability note
     if (legendHistNumEl) {
       legendHistNumEl.style.display = hasHistoricalNumerical ? 'inline-flex' : 'none';
+    }
+    if (legendHistPredsEl) {
+      legendHistPredsEl.style.display = hasHistoricalNumerical ? 'none' : 'inline-flex';
     }
     if (legendDirSwatchEl) {
       if (activeDirection === 'UP') {
@@ -606,7 +639,7 @@
     }
     if (numericalNoteEl) {
       numericalNoteEl.style.display = hasNumericalTarget ? 'none' : 'inline-flex';
-      numericalNoteEl.textContent = 'Numerical next-session price forecast: Unavailable';
+      numericalNoteEl.textContent = 'Numerical Price Forecast: Unavailable';
     }
 
     const nextSessionDateShort = (forecast && forecast.timestamp && hasCompatibleForecastTimestamp)
@@ -620,10 +653,10 @@
     if (forecastStatusEl) {
       if (hasDirectionalForecast) {
         const dirArrow = activeDirection === 'UP' ? '↑' : '↓';
-        forecastStatusEl.textContent = `Next Session (${nextSessionDateShort}): ${dirArrow} ${activeDirection} · ${activeProbText}`;
+        forecastStatusEl.textContent = `AI Direction Forecast (${nextSessionDateShort}): ${dirArrow} ${activeDirection} · ${activeProbText}`;
         forecastStatusEl.style.color = activeDirection === 'UP' ? '#147d52' : '#b44942';
       } else {
-        forecastStatusEl.textContent = 'Latest AI Direction Forecast: Unavailable';
+        forecastStatusEl.textContent = 'AI Direction Forecast: Unavailable';
         forecastStatusEl.style.color = '';
       }
     }
@@ -656,24 +689,31 @@
     const yMax = maxPrice + pricePadding;
     const priceSpan = yMax - yMin;
 
-    const W = 700;
-    const H = 240;
-    const mLeft = 64;
-    const mRight = 24;
-    const mTop = 24;
-    const mBottom = 42;
-    const showDirectionColumn = hasDirectionalForecast && hasCompatibleForecastTimestamp;
-    const forecastSpace = (showDirectionColumn || (hasNumericalTarget && hasCompatibleForecastTimestamp)) ? 112 : 0;
-    const plotW = W - mLeft - mRight - forecastSpace;
-    const pricePlotH = H - mTop - mBottom;
-    const baselineY = mTop + pricePlotH;
-
-    // Apply zoom
+    // Apply zoom first to know which historical predictions fall in the visible window
     const zoom = ChartState.zoomLevel;
     const visibleCount = Math.max(2, Math.round(count / zoom));
     const startIdx = Math.max(0, count - visibleCount);
     const visiblePts = pts.slice(startIdx);
     const visCount = visiblePts.length;
+    const visibleDateSet = new Set(
+      visiblePts.map((pt) => (pt && pt.timestamp ? pt.timestamp.slice(0, 10) : '')).filter(Boolean)
+    );
+    const histVisibleRaw = histPreds.filter((hp) => hp && hp.target_date && visibleDateSet.has(hp.target_date));
+
+    const W = 760;
+    const H = 265;
+    const mLeft = 64;
+    const mRight = 18;
+    const mTop = 36;
+    const mBottom = 42;
+    const showProbAxis = histVisibleRaw.length > 0;
+    const probAxisW = showProbAxis ? 46 : 0;
+    const showDirectionColumn = hasDirectionalForecast && hasCompatibleForecastTimestamp;
+    const forecastSpace = (showDirectionColumn || (hasNumericalTarget && hasCompatibleForecastTimestamp)) ? 116 : 0;
+    const plotW = W - mLeft - mRight - probAxisW - forecastSpace;
+    const plotEndX = mLeft + plotW;
+    const pricePlotH = H - mTop - mBottom;
+    const baselineY = mTop + pricePlotH;
 
     const coords = visiblePts.map((pt, i) => {
       const x = mLeft + (i / Math.max(1, visCount - 1)) * plotW;
@@ -704,7 +744,7 @@
       const yPos = mTop + pRatio * pricePlotH;
       const pVal = yMax - pRatio * priceSpan;
       gridLinesHtml += `
-        <line class="chart-grid-line" x1="${mLeft}" y1="${yPos.toFixed(1)}" x2="${(mLeft + plotW).toFixed(1)}" y2="${yPos.toFixed(1)}" stroke="#e2dfd6" stroke-dasharray="2,2"/>
+        <line class="chart-grid-line" x1="${mLeft}" y1="${yPos.toFixed(1)}" x2="${plotEndX.toFixed(1)}" y2="${yPos.toFixed(1)}" stroke="#e2dfd6" stroke-dasharray="2,2"/>
         <text x="${mLeft - 8}" y="${(yPos + 4).toFixed(1)}" fill="#4b5963" font-size="10" text-anchor="end" font-family="IBM Plex Mono, monospace">
           ₹${pVal >= 1000 ? Math.round(pVal).toLocaleString('en-IN') : pVal.toFixed(1)}
         </text>
@@ -731,28 +771,118 @@
       }
     }
 
-    // Element 2 (Section 5 Alternative): Historical Directional Markers aligned to visible target dates
-    const histPreds = Array.isArray(data.historical_predictions) ? data.historical_predictions : [];
+    // Element 2: Historical AI Predictions on Secondary Probability Scale (0-100%)
     const histByTargetDate = new Map();
-    let histMarkersHtml = '';
     histPreds.forEach((hp) => {
-      if (!hp || !hp.target_date) return;
-      histByTargetDate.set(hp.target_date, hp);
-      const matchedCoord = coordByDate.get(hp.target_date);
-      if (matchedCoord) {
-        const isUp = hp.predicted_direction === 'UP';
-        const markerColor = isUp ? '#147d52' : '#b44942';
-        const glyph = isUp ? '▲' : '▼';
-        const outcomeDot = hp.is_correct === true
-          ? `<circle cx="${matchedCoord.x.toFixed(1)}" cy="${(baselineY - 2).toFixed(1)}" r="2.2" fill="#147d52"/>`
-          : (hp.is_correct === false ? `<circle cx="${matchedCoord.x.toFixed(1)}" cy="${(baselineY - 2).toFixed(1)}" r="2.2" fill="#b44942"/>` : '');
-        histMarkersHtml += `
-          <line x1="${matchedCoord.x.toFixed(1)}" y1="${matchedCoord.y.toFixed(1)}" x2="${matchedCoord.x.toFixed(1)}" y2="${(baselineY - 16).toFixed(1)}" stroke="${markerColor}" stroke-width="1" stroke-opacity="0.35" stroke-dasharray="2,2"/>
-          <text x="${matchedCoord.x.toFixed(1)}" y="${(baselineY - 7).toFixed(1)}" fill="${markerColor}" font-size="10" font-weight="700" text-anchor="middle" data-hist-target="${escapeHtml(hp.target_date)}">${glyph}</text>
-          ${outcomeDot}
-        `;
+      if (hp && hp.target_date) {
+        histByTargetDate.set(hp.target_date, hp);
       }
     });
+
+    const histPoints = [];
+    histVisibleRaw.forEach((hp) => {
+      const matchedCoord = coordByDate.get(hp.target_date);
+      if (!matchedCoord) return;
+      const probPct = (typeof hp.probability === 'number' && Number.isFinite(hp.probability))
+        ? Math.max(0, Math.min(100, hp.probability * 100))
+        : 50;
+      const probY = mTop + (1.0 - probPct / 100.0) * pricePlotH;
+      histPoints.push({ hp, x: matchedCoord.x, y: probY, priceY: matchedCoord.y, probPct });
+    });
+
+    let probAxisHtml = '';
+    let histOverlayHtml = '';
+    if (showProbAxis) {
+      const prob50Y = mTop + pricePlotH * 0.5;
+      probAxisHtml = `
+        <line x1="${plotEndX.toFixed(1)}" y1="${mTop}" x2="${plotEndX.toFixed(1)}" y2="${baselineY}" stroke="#ea580c" stroke-width="1.2" stroke-opacity="0.65"/>
+        <line x1="${mLeft}" y1="${prob50Y.toFixed(1)}" x2="${plotEndX.toFixed(1)}" y2="${prob50Y.toFixed(1)}" stroke="#ea580c" stroke-width="1" stroke-opacity="0.3" stroke-dasharray="3,3"/>
+        <text x="${(plotEndX + 20).toFixed(1)}" y="${(mTop - 10).toFixed(1)}" fill="#b45309" font-size="8.5" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">AI Prob</text>
+        <text x="${(plotEndX + 6).toFixed(1)}" y="${(mTop + 4).toFixed(1)}" fill="#b45309" font-size="9" font-weight="600" text-anchor="start" font-family="IBM Plex Mono, monospace">100%</text>
+        <text x="${(plotEndX + 6).toFixed(1)}" y="${(prob50Y + 3).toFixed(1)}" fill="#b45309" font-size="9" font-weight="600" text-anchor="start" font-family="IBM Plex Mono, monospace">50%</text>
+        <text x="${(plotEndX + 6).toFixed(1)}" y="${(baselineY + 3).toFixed(1)}" fill="#b45309" font-size="9" font-weight="600" text-anchor="start" font-family="IBM Plex Mono, monospace">0%</text>
+      `;
+
+      // Connected orange dotted probability line when >= 2 historical points exist
+      if (histPoints.length >= 2) {
+        let histPathD = '';
+        histPoints.forEach((pt, idx) => {
+          histPathD += `${idx === 0 ? 'M' : ' L'} ${pt.x.toFixed(1)},${pt.y.toFixed(1)}`;
+        });
+        histOverlayHtml += `<path id="chart-hist-prob-line" d="${histPathD}" fill="none" stroke="#ea580c" stroke-width="2.4" stroke-dasharray="3,4" stroke-linecap="round"/>`;
+      }
+
+      // Render clearly visible markers + collision-free probability & outcome labels
+      const placedPills = [];
+      histPoints.forEach((pt) => {
+        const isUp = pt.hp.predicted_direction === 'UP';
+        const dirColor = isUp ? '#147d52' : '#b44942';
+        const arrow = isUp ? '↑' : '↓';
+        const tick = pt.hp.is_correct === true ? ' ✓' : (pt.hp.is_correct === false ? ' ✗' : '');
+        const tagText = `${arrow} ${pt.probPct.toFixed(1)}%${tick}`;
+        const pillW = 66;
+        const pillH = 16;
+        const pillX = Math.max(mLeft + 2, Math.min(plotEndX - pillW - 2, pt.x - pillW / 2));
+        const candidateOffsets = [-26, 12, -46, 32, -66, 52];
+        let pillY = pt.y - 26;
+        for (const offset of candidateOffsets) {
+          const candY = pt.y + offset;
+          if (candY < mTop + 2 || candY + pillH > baselineY - 2) continue;
+          const overlaps = placedPills.some((other) => (
+            pillX < other.x + other.w + 3 &&
+            pillX + pillW + 3 > other.x &&
+            candY < other.y + other.h + 2 &&
+            candY + pillH + 2 > other.y
+          ));
+          if (!overlaps) {
+            pillY = candY;
+            break;
+          }
+        }
+        pillY = Math.max(mTop + 2, Math.min(baselineY - pillH - 2, pillY));
+        placedPills.push({ x: pillX, y: pillY, w: pillW, h: pillH });
+
+        histOverlayHtml += `
+          <line x1="${pt.x.toFixed(1)}" y1="${pt.y.toFixed(1)}" x2="${pt.x.toFixed(1)}" y2="${baselineY}" stroke="#ea580c" stroke-width="1" stroke-opacity="0.3" stroke-dasharray="2,2"/>
+          <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="6" fill="#ffffff" stroke="#ea580c" stroke-width="2.3" data-hist-target="${escapeHtml(pt.hp.target_date)}"/>
+          <circle cx="${pt.x.toFixed(1)}" cy="${pt.y.toFixed(1)}" r="3.2" fill="${dirColor}"/>
+          <rect x="${pillX.toFixed(1)}" y="${pillY.toFixed(1)}" width="${pillW}" height="${pillH}" rx="4" fill="#fffefa" stroke="#ea580c" stroke-width="1"/>
+          <text x="${(pillX + pillW / 2).toFixed(1)}" y="${(pillY + 11.5).toFixed(1)}" fill="${dirColor}" font-size="8.8" font-weight="700" text-anchor="middle" font-family="IBM Plex Mono, monospace">
+            ${escapeHtml(tagText)}
+          </text>
+        `;
+      });
+    }
+
+    // Clear in-chart coverage note at top-left so status is always explicit inside SVG
+    let histBannerText = '';
+    let histBannerBg = '#faf6ee';
+    let histBannerBorder = '#e5cfa8';
+    let histBannerFg = '#9a3412';
+    if (histPoints.length >= 2) {
+      histBannerText = `Historical AI: ${histPoints.length} logged sessions (0–100% Prob axis)`;
+      histBannerBg = '#fff7ed';
+      histBannerBorder = '#fdba74';
+      histBannerFg = '#9a3412';
+    } else if (histPoints.length === 1) {
+      histBannerText = 'Limited history: 1 logged session (need ≥2 for dotted trend line)';
+    } else if (histPreds.length > 0) {
+      const firstDate = histPreds[0].target_date;
+      const lastDate = histPreds[histPreds.length - 1].target_date;
+      histBannerText = `${histPreds.length} logged prediction${histPreds.length === 1 ? '' : 's'} (${firstDate}..${lastDate}) outside ${ChartState.activeRange.toUpperCase()} — select 6M/1Y`;
+    } else {
+      histBannerText = `No logged historical AI predictions for ${ChartState.activeSymbol}`;
+      histBannerBg = '#f3f1ea';
+      histBannerBorder = '#d3d0c7';
+      histBannerFg = '#4b5963';
+    }
+    const bannerW = Math.min(plotW - 8, Math.max(230, histBannerText.length * 5.6 + 18));
+    const histBannerHtml = `
+      <rect x="${mLeft}" y="8" width="${bannerW.toFixed(1)}" height="19" rx="4" fill="${histBannerBg}" stroke="${histBannerBorder}" stroke-width="1"/>
+      <text x="${(mLeft + 8).toFixed(1)}" y="20.5" fill="${histBannerFg}" font-size="9" font-weight="600" text-anchor="start" font-family="DM Sans, Inter, sans-serif">
+        ${escapeHtml(histBannerText)}
+      </text>
+    `;
 
     // Populate separate non-price Historical Directional Prediction ribbon
     if (ribbonEl) {
@@ -789,8 +919,8 @@
         }).join('');
         ribbonEl.innerHTML = `
           <div class="dir-ribbon-header">
-            <span>Historical AI Direction Markers (${histPreds.length} logged session${histPreds.length === 1 ? '' : 's'})</span>
-            <span class="dir-ribbon-sub">Historical numerical price forecasts do not exist; displaying verified directional records only</span>
+            <span>Historical AI Direction Records (${histPreds.length} logged session${histPreds.length === 1 ? '' : 's'})</span>
+            <span class="dir-ribbon-sub">Historical numerical price forecasts do not exist; probabilities plotted on right 0–100% scale</span>
           </div>
           <div class="dir-ribbon-list">${chipsHtml}</div>
         `;
@@ -803,20 +933,20 @@
 
     // Element 3: Latest AI Direction Forecast (non-price-coordinate callout for next NSE session)
     let forecastHtml = '';
-    const dividerX = lastCoord.x + 12;
-    const futureCenterX = Math.min(W - mRight - 46, dividerX + 50);
+    const dividerX = plotEndX + probAxisW + 10;
+    const futureCenterX = Math.min(W - mRight - 50, dividerX + 54);
     if (hasNumericalTarget && hasCompatibleForecastTimestamp) {
       const fcX = lastCoord.x;
       const fcY = lastCoord.y;
-      const futureX = Math.min(W - mRight, fcX + forecastSpace);
+      const futureX = Math.min(W - mRight, dividerX + 54);
       const futureY = mTop + (1.0 - (forecastTarget - yMin) / priceSpan) * pricePlotH;
-      const fcColor = '#b45309';
+      const fcColor = '#ea580c';
       const labelText = `AI: ${formatPriceINR(forecastTarget)}`;
       const boxX = Math.max(mLeft, Math.min(W - mRight - 104, futureX - 52));
       const boxY = Math.max(4, Math.min(baselineY - 24, futureY - 28));
 
       forecastHtml = `
-        <line x1="${fcX.toFixed(1)}" y1="${fcY.toFixed(1)}" x2="${futureX.toFixed(1)}" y2="${futureY.toFixed(1)}" stroke="${fcColor}" stroke-width="2.4" stroke-dasharray="2,3"/>
+        <line x1="${fcX.toFixed(1)}" y1="${fcY.toFixed(1)}" x2="${futureX.toFixed(1)}" y2="${futureY.toFixed(1)}" stroke="${fcColor}" stroke-width="2.4" stroke-dasharray="3,4"/>
         <circle cx="${futureX.toFixed(1)}" cy="${futureY.toFixed(1)}" r="4.5" fill="#ffffff" stroke="${fcColor}" stroke-width="2.2"/>
         <rect x="${boxX.toFixed(1)}" y="${boxY.toFixed(1)}" width="104" height="20" rx="4" fill="#ffffff" stroke="${fcColor}" stroke-width="1"/>
         <text x="${(boxX + 52).toFixed(1)}" y="${(boxY + 13).toFixed(1)}" fill="${fcColor}" font-size="9" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
@@ -830,18 +960,21 @@
       const bgColor = isUp ? '#eaf3f0' : '#fbeeed';
       const borderColor = isUp ? '#9ed0bc' : '#e4bebe';
       const arrowGlyph = isUp ? '↑' : '↓';
-      const badgeW = 92;
-      const badgeH = 44;
+      const badgeW = 98;
+      const badgeH = 48;
       const badgeX = Math.min(W - mRight - badgeW, Math.max(dividerX + 6, futureCenterX - badgeW / 2));
       const badgeY = mTop + (pricePlotH - badgeH) / 2;
 
       forecastHtml = `
         <line x1="${dividerX.toFixed(1)}" y1="${mTop}" x2="${dividerX.toFixed(1)}" y2="${baselineY}" stroke="#d3d0c7" stroke-width="1" stroke-dasharray="3,3"/>
+        <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY - 8).toFixed(1)}" fill="#34434c" font-size="8.8" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+          AI Direction Forecast
+        </text>
         <rect x="${badgeX.toFixed(1)}" y="${badgeY.toFixed(1)}" width="${badgeW}" height="${badgeH}" rx="7" fill="${bgColor}" stroke="${borderColor}" stroke-width="1.3"/>
-        <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY + 19).toFixed(1)}" fill="${fgColor}" font-size="11.5" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+        <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY + 21).toFixed(1)}" fill="${fgColor}" font-size="11.5" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
           ${arrowGlyph} ${activeDirection} · ${activeProbText}
         </text>
-        <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY + 34).toFixed(1)}" fill="#4b5963" font-size="8.5" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+        <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY + 37).toFixed(1)}" fill="#4b5963" font-size="8.5" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
           Direction only
         </text>
         <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(H - 12).toFixed(1)}" fill="${fgColor}" font-size="9.5" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
@@ -850,8 +983,8 @@
       `;
     } else {
       forecastHtml = `
-        <rect x="${(W - mRight - 188).toFixed(1)}" y="6" width="188" height="20" rx="4" fill="#ece9e1" stroke="#d5d1c7" stroke-width="1"/>
-        <text x="${(W - mRight - 94).toFixed(1)}" y="19" fill="#4b5963" font-size="9.5" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+        <rect x="${(W - mRight - 188).toFixed(1)}" y="8" width="188" height="19" rx="4" fill="#ece9e1" stroke="#d5d1c7" stroke-width="1"/>
+        <text x="${(W - mRight - 94).toFixed(1)}" y="20.5" fill="#4b5963" font-size="9" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
           Numerical forecast unavailable
         </text>
       `;
@@ -860,9 +993,11 @@
     svg.innerHTML = `
       ${gridLinesHtml}
       ${xLabelsHtml}
-      ${histMarkersHtml}
+      ${probAxisHtml}
+      ${histBannerHtml}
       <path d="${pathD}" fill="none" stroke="#174a63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       <circle cx="${lastCoord.x.toFixed(1)}" cy="${lastCoord.y.toFixed(1)}" r="4" fill="#174a63" stroke="#ffffff" stroke-width="1.5"/>
+      ${histOverlayHtml}
       ${forecastHtml}
       <line id="chart-crosshair-x" x1="0" y1="${mTop}" x2="0" y2="${baselineY}" stroke="#64748b" stroke-dasharray="2,2" style="display:none;"/>
       <circle id="chart-crosshair-dot" cx="0" cy="0" r="5" fill="#174a63" stroke="#ffffff" stroke-width="2" style="display:none;"/>
@@ -889,7 +1024,7 @@
       const crosshair = document.getElementById('chart-crosshair-x');
       const dot = document.getElementById('chart-crosshair-dot');
 
-      // Hovering next-session Latest AI Direction Forecast column
+      // Hovering next-session AI Direction Forecast column
       if (showDirectionColumn && svgX >= dividerX) {
         if (crosshair) crosshair.style.display = 'none';
         if (dot) dot.style.display = 'none';
@@ -900,14 +1035,14 @@
           if (priceRow) priceRow.style.display = 'flex';
           if (priceEl) priceEl.textContent = `Ref Close: ${formatPriceINR(lastCoord.pt.close)}`;
           if (changeRow) changeRow.style.display = 'none';
-          if (forecastLabelEl) forecastLabelEl.textContent = 'Latest AI Direction:';
+          if (forecastLabelEl) forecastLabelEl.textContent = 'AI Direction Forecast:';
           if (forecastEl) forecastEl.textContent = `${dirArrow} ${activeDirection} · ${activeProbText}`;
           if (forecastRow) forecastRow.style.display = 'flex';
           if (originRow) originRow.style.display = 'flex';
-          if (originEl) originEl.textContent = 'Numerical target unavailable';
+          if (originEl) originEl.textContent = 'Numerical Price Forecast: Unavailable';
 
           const wrapRect = svg.parentElement.getBoundingClientRect();
-          let leftPx = e.clientX - wrapRect.left - 250;
+          const leftPx = e.clientX - wrapRect.left - 250;
           const topPx = e.clientY - wrapRect.top - 10;
           tooltip.style.left = `${Math.max(10, leftPx)}px`;
           tooltip.style.top = `${Math.max(10, topPx)}px`;
@@ -1003,7 +1138,7 @@
 
         const wrapRect = svg.parentElement.getBoundingClientRect();
         let leftPx = e.clientX - wrapRect.left + 15;
-        let topPx = e.clientY - wrapRect.top - 10;
+        const topPx = e.clientY - wrapRect.top - 10;
         if (leftPx + 240 > wrapRect.width) {
           leftPx = e.clientX - wrapRect.left - 250;
         }
