@@ -53,15 +53,19 @@ def test_light_theme_tokens_and_no_dark_panel_leftovers():
         assert token not in js, f"Found dark-mode token '{token}' in app.js"
 
 
-def test_chart_legend_and_markup_simplified_to_two_lines(client: TestClient):
-    """Verify chart HTML legend contains only Actual Price and AI Predicted Price."""
+def test_chart_legend_and_markup_for_enhanced_market_chart(client: TestClient):
+    """Verify chart HTML legend contains Actual Price, Latest AI Direction Forecast, and unavailability note."""
     res = client.get("/ui")
     assert res.status_code == 200
     html = res.text
 
     assert "Actual Price" in html
-    assert "AI Predicted Price" in html
+    assert "Latest AI Direction Forecast" in html
+    assert "Numerical next-session price forecast: Unavailable" in html
     assert 'id="chart-forecast-status"' in html
+    assert 'id="chart-direction-ribbon"' in html
+    assert 'id="legend-historical-numerical" style="display:none;"' in html
+    assert 'id="tooltip-origin-row"' in html
     assert "20D Average" not in html
     assert "50D Average" not in html
     assert "Historical Close" not in html
@@ -74,7 +78,7 @@ def test_chart_legend_and_markup_simplified_to_two_lines(client: TestClient):
         assert f'data-range="{rng}"' in html
 
 
-def test_chart_js_two_line_rendering_and_no_fabricated_forecast(client: TestClient):
+def test_chart_js_enhanced_rendering_and_no_fabricated_forecast(client: TestClient):
     """Verify chart JS removes volume/SMA series and never fabricates numerical predictions."""
     js = (STATIC_DIR / "js" / "app.js").read_text(encoding="utf-8")
 
@@ -84,9 +88,14 @@ def test_chart_js_two_line_rendering_and_no_fabricated_forecast(client: TestClie
     assert "volumeHtml" not in js
     assert "chartGradient" not in js
 
-    # Numerical forecast integrity checks
+    # Numerical & directional forecast integrity checks
     assert "Numerical forecast unavailable" in js
+    assert "Numerical next-session price forecast: Unavailable" in js
     assert "hasNumericalTarget && hasCompatibleForecastTimestamp" in js
+    assert "historical_numerical_available" in js
+    assert "historical_predictions" in js
+    assert "showDirectionColumn" in js
+    assert "Direction only" in js
     assert "model_name: 'auto'" in js
 
 
@@ -100,15 +109,40 @@ def test_chart_forecast_point_schema_defaults_predicted_price_none():
     assert fp.predicted_price is None
 
 
-def test_chart_data_aligns_forecast_timestamp_to_next_nse_session(client: TestClient):
-    """Verify /api/predict/chart-data returns forecast_point aligned to a valid NSE weekday."""
-    res = client.get("/api/predict/chart-data?symbol=BHARTIARTL&range=1m")
-    assert res.status_code == 200
-    data = res.json()
-    fp = data.get("forecast_point")
-    assert fp is not None
-    assert fp.get("predicted_price") is None
-    fc_dt = datetime.fromisoformat(fp["timestamp"]).astimezone(ZoneInfo("Asia/Kolkata"))
-    assert fc_dt.weekday() < 5, f"Forecast timestamp fell on weekend: {fc_dt}"
-    last_dt = datetime.fromisoformat(data["data_points"][-1]["timestamp"]).astimezone(ZoneInfo("Asia/Kolkata"))
-    assert fc_dt > last_dt
+def test_chart_data_historical_directions_and_next_session_all_instruments(client: TestClient):
+    """Verify /api/predict/chart-data returns honest historical directions and next NSE session forecast."""
+    for sym in ("BHARTIARTL", "TCS", "NIFTY_50", "NIFTY_TELECOMMUNICATIONS"):
+        res = client.get(f"/api/predict/chart-data?symbol={sym}&range=6m")
+        assert res.status_code == 200, f"Failed for {sym}: {res.text}"
+        data = res.json()
+
+        assert data["historical_numerical_available"] is False
+        pts = data["data_points"]
+        assert len(pts) > 10
+
+        fp = data.get("forecast_point")
+        assert fp is not None, f"Missing forecast_point for {sym}"
+        assert fp["direction"] in ("UP", "DOWN")
+        assert fp.get("predicted_price") is None
+        assert fp.get("probability_up") is not None
+        assert fp.get("probability_down") is not None
+
+        fc_dt = datetime.fromisoformat(fp["timestamp"]).astimezone(ZoneInfo("Asia/Kolkata"))
+        assert fc_dt.weekday() < 5, f"Forecast timestamp fell on weekend for {sym}: {fc_dt}"
+        last_dt = datetime.fromisoformat(pts[-1]["timestamp"]).astimezone(ZoneInfo("Asia/Kolkata"))
+        assert fc_dt > last_dt
+
+        hist = data.get("historical_predictions")
+        assert isinstance(hist, list)
+        pts_by_date = {p["timestamp"][:10]: p for p in pts}
+        seen_pairs = set()
+        for item in hist:
+            assert item["predicted_direction"] in ("UP", "DOWN")
+            assert item["origin_date"] < item["target_date"]
+            target_dt = datetime.fromisoformat(f"{item['target_date']}T00:00:00+05:30")
+            assert target_dt.weekday() < 5
+            assert (item["origin_date"], item["target_date"]) not in seen_pairs
+            seen_pairs.add((item["origin_date"], item["target_date"]))
+            if item["origin_date"] in pts_by_date and item["target_date"] in pts_by_date:
+                assert item["actual_direction"] in ("UP", "DOWN")
+                assert isinstance(item["is_correct"], bool)

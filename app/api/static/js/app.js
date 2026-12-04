@@ -510,10 +510,18 @@
     const updatedEl = document.getElementById('chart-last-updated-text');
     const noteEl = document.getElementById('chart-provider-note');
     const forecastStatusEl = document.getElementById('chart-forecast-status');
+    const legendHistNumEl = document.getElementById('legend-historical-numerical');
+    const legendDirSwatchEl = document.getElementById('legend-dir-swatch');
+    const numericalNoteEl = document.getElementById('chart-numerical-note');
+    const ribbonEl = document.getElementById('chart-direction-ribbon');
     if (!svg) return;
 
     if (!ChartState.data || !ChartState.data.data_points || ChartState.data.data_points.length === 0) {
       if (forecastStatusEl) forecastStatusEl.textContent = '';
+      if (ribbonEl) {
+        ribbonEl.innerHTML = '';
+        ribbonEl.style.display = 'none';
+      }
       svg.innerHTML = `
         <text x="350" y="112" fill="#34434c" font-size="14" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
           ${escapeHtml(ChartState.error || `No market observations available for ${ChartState.activeSymbol} in range ${ChartState.activeRange}`)}
@@ -525,13 +533,17 @@
     const data = ChartState.data;
     const pts = data.data_points;
     const count = pts.length;
-    const prediction = ChartState.prediction || {};
+    const prediction = (ChartState.prediction && (!ChartState.prediction.symbol || ChartState.prediction.symbol === data.symbol))
+      ? ChartState.prediction
+      : {};
     const forecast = data.forecast_point || (
       prediction.predicted_direction
         ? {
           timestamp: null,
           direction: prediction.predicted_direction,
           reference_price: pts[count - 1].close,
+          probability_up: prediction.probability_up,
+          probability_down: prediction.probability_down,
         }
         : null
     );
@@ -548,6 +560,21 @@
       .map((key) => prediction[key])
       .find((value) => typeof value === 'number' && Number.isFinite(value));
 
+    const activeDirection = prediction.predicted_direction || (forecast && forecast.direction) || null;
+    const activeProbUp = typeof prediction.probability_up === 'number'
+      ? prediction.probability_up
+      : (forecast && typeof forecast.probability_up === 'number' ? forecast.probability_up : null);
+    const activeProbDown = typeof prediction.probability_down === 'number'
+      ? prediction.probability_down
+      : (forecast && typeof forecast.probability_down === 'number' ? forecast.probability_down : null);
+    const activeProb = activeDirection === 'UP'
+      ? activeProbUp
+      : (activeDirection === 'DOWN' ? activeProbDown : null);
+    const activeProbText = typeof activeProb === 'number' && Number.isFinite(activeProb)
+      ? `${(activeProb * 100).toFixed(1)}%`
+      : '--';
+    const hasDirectionalForecast = activeDirection === 'UP' || activeDirection === 'DOWN';
+
     if (updatedEl && data.last_updated) {
       updatedEl.textContent = `Last updated: ${formatDateTimeIST(data.last_updated)}`;
     }
@@ -559,17 +586,45 @@
     const forecastTs = forecast && forecast.timestamp ? Date.parse(forecast.timestamp) : NaN;
     const hasCompatibleForecastTimestamp = Number.isFinite(forecastTs) && Number.isFinite(lastActualTs) && forecastTs > lastActualTs;
     const hasNumericalTarget = typeof forecastTarget === 'number' && Number.isFinite(forecastTarget);
+    const hasHistoricalNumerical = Boolean(data.historical_numerical_available);
+
+    // Legend & explicit numerical forecast availability note
+    if (legendHistNumEl) {
+      legendHistNumEl.style.display = hasHistoricalNumerical ? 'inline-flex' : 'none';
+    }
+    if (legendDirSwatchEl) {
+      if (activeDirection === 'UP') {
+        legendDirSwatchEl.textContent = '↑';
+        legendDirSwatchEl.classList.remove('down');
+      } else if (activeDirection === 'DOWN') {
+        legendDirSwatchEl.textContent = '↓';
+        legendDirSwatchEl.classList.add('down');
+      } else {
+        legendDirSwatchEl.textContent = '↑/↓';
+        legendDirSwatchEl.classList.remove('down');
+      }
+    }
+    if (numericalNoteEl) {
+      numericalNoteEl.style.display = hasNumericalTarget ? 'none' : 'inline-flex';
+      numericalNoteEl.textContent = 'Numerical next-session price forecast: Unavailable';
+    }
+
+    const nextSessionDateShort = (forecast && forecast.timestamp && hasCompatibleForecastTimestamp)
+      ? new Date(forecast.timestamp).toLocaleDateString('en-IN', {
+        timeZone: 'Asia/Kolkata',
+        day: '2-digit',
+        month: 'short',
+      })
+      : 'Next Session';
 
     if (forecastStatusEl) {
-      if (hasNumericalTarget && hasCompatibleForecastTimestamp) {
-        const fcDate = new Date(forecast.timestamp).toLocaleDateString('en-IN', {
-          timeZone: 'Asia/Kolkata',
-          day: '2-digit',
-          month: 'short',
-        });
-        forecastStatusEl.textContent = `AI Predicted Price (${fcDate}): ${formatPriceINR(forecastTarget)}`;
+      if (hasDirectionalForecast) {
+        const dirArrow = activeDirection === 'UP' ? '↑' : '↓';
+        forecastStatusEl.textContent = `Next Session (${nextSessionDateShort}): ${dirArrow} ${activeDirection} · ${activeProbText}`;
+        forecastStatusEl.style.color = activeDirection === 'UP' ? '#147d52' : '#b44942';
       } else {
-        forecastStatusEl.textContent = 'AI Predicted Price: Numerical forecast unavailable';
+        forecastStatusEl.textContent = 'Latest AI Direction Forecast: Unavailable';
+        forecastStatusEl.style.color = '';
       }
     }
 
@@ -607,7 +662,8 @@
     const mRight = 24;
     const mTop = 24;
     const mBottom = 42;
-    const forecastSpace = (hasNumericalTarget && hasCompatibleForecastTimestamp) ? 84 : 0;
+    const showDirectionColumn = hasDirectionalForecast && hasCompatibleForecastTimestamp;
+    const forecastSpace = (showDirectionColumn || (hasNumericalTarget && hasCompatibleForecastTimestamp)) ? 112 : 0;
     const plotW = W - mLeft - mRight - forecastSpace;
     const pricePlotH = H - mTop - mBottom;
     const baselineY = mTop + pricePlotH;
@@ -623,6 +679,13 @@
       const x = mLeft + (i / Math.max(1, visCount - 1)) * plotW;
       const y = mTop + (1.0 - (pt.close - yMin) / priceSpan) * pricePlotH;
       return { x, y, pt, idx: startIdx + i };
+    });
+
+    const coordByDate = new Map();
+    coords.forEach((c) => {
+      if (c.pt && c.pt.timestamp) {
+        coordByDate.set(c.pt.timestamp.slice(0, 10), c);
+      }
     });
 
     // Line 1: Actual Market Price (solid line)
@@ -641,7 +704,7 @@
       const yPos = mTop + pRatio * pricePlotH;
       const pVal = yMax - pRatio * priceSpan;
       gridLinesHtml += `
-        <line class="chart-grid-line" x1="${mLeft}" y1="${yPos.toFixed(1)}" x2="${W - mRight}" y2="${yPos.toFixed(1)}" stroke="#e2dfd6" stroke-dasharray="2,2"/>
+        <line class="chart-grid-line" x1="${mLeft}" y1="${yPos.toFixed(1)}" x2="${(mLeft + plotW).toFixed(1)}" y2="${yPos.toFixed(1)}" stroke="#e2dfd6" stroke-dasharray="2,2"/>
         <text x="${mLeft - 8}" y="${(yPos + 4).toFixed(1)}" fill="#4b5963" font-size="10" text-anchor="end" font-family="IBM Plex Mono, monospace">
           ₹${pVal >= 1000 ? Math.round(pVal).toLocaleString('en-IN') : pVal.toFixed(1)}
         </text>
@@ -668,34 +731,124 @@
       }
     }
 
-    // Line 2: AI Predicted Price (dashed line, rendered ONLY if genuine numerical price exists)
+    // Element 2 (Section 5 Alternative): Historical Directional Markers aligned to visible target dates
+    const histPreds = Array.isArray(data.historical_predictions) ? data.historical_predictions : [];
+    const histByTargetDate = new Map();
+    let histMarkersHtml = '';
+    histPreds.forEach((hp) => {
+      if (!hp || !hp.target_date) return;
+      histByTargetDate.set(hp.target_date, hp);
+      const matchedCoord = coordByDate.get(hp.target_date);
+      if (matchedCoord) {
+        const isUp = hp.predicted_direction === 'UP';
+        const markerColor = isUp ? '#147d52' : '#b44942';
+        const glyph = isUp ? '▲' : '▼';
+        const outcomeDot = hp.is_correct === true
+          ? `<circle cx="${matchedCoord.x.toFixed(1)}" cy="${(baselineY - 2).toFixed(1)}" r="2.2" fill="#147d52"/>`
+          : (hp.is_correct === false ? `<circle cx="${matchedCoord.x.toFixed(1)}" cy="${(baselineY - 2).toFixed(1)}" r="2.2" fill="#b44942"/>` : '');
+        histMarkersHtml += `
+          <line x1="${matchedCoord.x.toFixed(1)}" y1="${matchedCoord.y.toFixed(1)}" x2="${matchedCoord.x.toFixed(1)}" y2="${(baselineY - 16).toFixed(1)}" stroke="${markerColor}" stroke-width="1" stroke-opacity="0.35" stroke-dasharray="2,2"/>
+          <text x="${matchedCoord.x.toFixed(1)}" y="${(baselineY - 7).toFixed(1)}" fill="${markerColor}" font-size="10" font-weight="700" text-anchor="middle" data-hist-target="${escapeHtml(hp.target_date)}">${glyph}</text>
+          ${outcomeDot}
+        `;
+      }
+    });
+
+    // Populate separate non-price Historical Directional Prediction ribbon
+    if (ribbonEl) {
+      if (histPreds.length > 0) {
+        const chipsHtml = histPreds.map((hp) => {
+          const isUp = hp.predicted_direction === 'UP';
+          const dirClass = isUp ? 'up' : 'down';
+          const badgeClass = isUp ? 'dir-badge-up' : 'dir-badge-down';
+          const arrow = isUp ? '↑' : '↓';
+          const probStr = typeof hp.probability === 'number' && Number.isFinite(hp.probability)
+            ? `${(hp.probability * 100).toFixed(1)}%`
+            : '--';
+          const targetLabel = new Date(`${hp.target_date}T00:00:00+05:30`).toLocaleDateString('en-IN', {
+            timeZone: 'Asia/Kolkata',
+            day: '2-digit',
+            month: 'short',
+          });
+          let outcomeHtml = '<span class="dir-outcome-pending">Outside window</span>';
+          if (hp.actual_direction) {
+            const retStr = typeof hp.actual_return_pct === 'number'
+              ? ` (${hp.actual_return_pct >= 0 ? '+' : ''}${hp.actual_return_pct.toFixed(2)}%)`
+              : '';
+            const outcomeClass = hp.is_correct ? 'dir-outcome-hit' : 'dir-outcome-miss';
+            const tick = hp.is_correct ? '✓' : '✗';
+            outcomeHtml = `<span class="${outcomeClass}">Actual: ${hp.actual_direction === 'UP' ? '↑' : '↓'}${retStr} ${tick}</span>`;
+          }
+          return `
+            <div class="dir-ribbon-chip ${dirClass}" title="Origin ${escapeHtml(hp.origin_date)} -> Target ${escapeHtml(hp.target_date)}">
+              <span><strong>${escapeHtml(targetLabel)}</strong> (from ${escapeHtml(hp.origin_date)})</span>
+              <span class="${badgeClass}">${arrow} ${escapeHtml(hp.predicted_direction)} · ${probStr}</span>
+              ${outcomeHtml}
+            </div>
+          `;
+        }).join('');
+        ribbonEl.innerHTML = `
+          <div class="dir-ribbon-header">
+            <span>Historical AI Direction Markers (${histPreds.length} logged session${histPreds.length === 1 ? '' : 's'})</span>
+            <span class="dir-ribbon-sub">Historical numerical price forecasts do not exist; displaying verified directional records only</span>
+          </div>
+          <div class="dir-ribbon-list">${chipsHtml}</div>
+        `;
+        ribbonEl.style.display = 'block';
+      } else {
+        ribbonEl.innerHTML = '';
+        ribbonEl.style.display = 'none';
+      }
+    }
+
+    // Element 3: Latest AI Direction Forecast (non-price-coordinate callout for next NSE session)
     let forecastHtml = '';
+    const dividerX = lastCoord.x + 12;
+    const futureCenterX = Math.min(W - mRight - 46, dividerX + 50);
     if (hasNumericalTarget && hasCompatibleForecastTimestamp) {
       const fcX = lastCoord.x;
       const fcY = lastCoord.y;
       const futureX = Math.min(W - mRight, fcX + forecastSpace);
       const futureY = mTop + (1.0 - (forecastTarget - yMin) / priceSpan) * pricePlotH;
       const fcColor = '#b45309';
-      const forecastDate = new Date(forecast.timestamp).toLocaleDateString('en-IN', {
-        timeZone: 'Asia/Kolkata',
-        day: '2-digit',
-        month: 'short',
-      });
       const labelText = `AI: ${formatPriceINR(forecastTarget)}`;
       const boxX = Math.max(mLeft, Math.min(W - mRight - 104, futureX - 52));
       const boxY = Math.max(4, Math.min(baselineY - 24, futureY - 28));
 
       forecastHtml = `
-        <line x1="${fcX.toFixed(1)}" y1="${fcY.toFixed(1)}" x2="${futureX.toFixed(1)}" y2="${futureY.toFixed(1)}" stroke="${fcColor}" stroke-width="2.4" stroke-dasharray="6,4"/>
+        <line x1="${fcX.toFixed(1)}" y1="${fcY.toFixed(1)}" x2="${futureX.toFixed(1)}" y2="${futureY.toFixed(1)}" stroke="${fcColor}" stroke-width="2.4" stroke-dasharray="2,3"/>
         <circle cx="${futureX.toFixed(1)}" cy="${futureY.toFixed(1)}" r="4.5" fill="#ffffff" stroke="${fcColor}" stroke-width="2.2"/>
         <rect x="${boxX.toFixed(1)}" y="${boxY.toFixed(1)}" width="104" height="20" rx="4" fill="#ffffff" stroke="${fcColor}" stroke-width="1"/>
         <text x="${(boxX + 52).toFixed(1)}" y="${(boxY + 13).toFixed(1)}" fill="${fcColor}" font-size="9" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
           ${labelText}
         </text>
-        <text x="${futureX.toFixed(1)}" y="${(H - 12).toFixed(1)}" fill="${fcColor}" font-size="9.5" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">${forecastDate}</text>
+        <text x="${futureX.toFixed(1)}" y="${(H - 12).toFixed(1)}" fill="${fcColor}" font-size="9.5" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">${nextSessionDateShort}</text>
+      `;
+    } else if (showDirectionColumn) {
+      const isUp = activeDirection === 'UP';
+      const fgColor = isUp ? '#147d52' : '#b44942';
+      const bgColor = isUp ? '#eaf3f0' : '#fbeeed';
+      const borderColor = isUp ? '#9ed0bc' : '#e4bebe';
+      const arrowGlyph = isUp ? '↑' : '↓';
+      const badgeW = 92;
+      const badgeH = 44;
+      const badgeX = Math.min(W - mRight - badgeW, Math.max(dividerX + 6, futureCenterX - badgeW / 2));
+      const badgeY = mTop + (pricePlotH - badgeH) / 2;
+
+      forecastHtml = `
+        <line x1="${dividerX.toFixed(1)}" y1="${mTop}" x2="${dividerX.toFixed(1)}" y2="${baselineY}" stroke="#d3d0c7" stroke-width="1" stroke-dasharray="3,3"/>
+        <rect x="${badgeX.toFixed(1)}" y="${badgeY.toFixed(1)}" width="${badgeW}" height="${badgeH}" rx="7" fill="${bgColor}" stroke="${borderColor}" stroke-width="1.3"/>
+        <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY + 19).toFixed(1)}" fill="${fgColor}" font-size="11.5" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+          ${arrowGlyph} ${activeDirection} · ${activeProbText}
+        </text>
+        <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(badgeY + 34).toFixed(1)}" fill="#4b5963" font-size="8.5" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+          Direction only
+        </text>
+        <text x="${(badgeX + badgeW / 2).toFixed(1)}" y="${(H - 12).toFixed(1)}" fill="${fgColor}" font-size="9.5" font-weight="700" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
+          ${escapeHtml(nextSessionDateShort)}
+        </text>
       `;
     } else {
-      // Clear notice without drawing any fabricated second line
       forecastHtml = `
         <rect x="${(W - mRight - 188).toFixed(1)}" y="6" width="188" height="20" rx="4" fill="#ece9e1" stroke="#d5d1c7" stroke-width="1"/>
         <text x="${(W - mRight - 94).toFixed(1)}" y="19" fill="#4b5963" font-size="9.5" font-weight="600" text-anchor="middle" font-family="DM Sans, Inter, sans-serif">
@@ -707,6 +860,7 @@
     svg.innerHTML = `
       ${gridLinesHtml}
       ${xLabelsHtml}
+      ${histMarkersHtml}
       <path d="${pathD}" fill="none" stroke="#174a63" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
       <circle cx="${lastCoord.x.toFixed(1)}" cy="${lastCoord.y.toFixed(1)}" r="4" fill="#174a63" stroke="#ffffff" stroke-width="1.5"/>
       ${forecastHtml}
@@ -720,6 +874,48 @@
       const mouseX = e.clientX - rect.left;
       const svgX = (mouseX / rect.width) * W;
 
+      const instEl = document.getElementById('tooltip-instrument');
+      const timeEl = document.getElementById('tooltip-time');
+      const priceRow = document.getElementById('tooltip-price-row');
+      const priceEl = document.getElementById('tooltip-price');
+      const changeRow = document.getElementById('tooltip-change-row');
+      const changeEl = document.getElementById('tooltip-change');
+      const forecastEl = document.getElementById('tooltip-forecast');
+      const forecastLabelEl = document.getElementById('tooltip-forecast-label');
+      const forecastRow = document.getElementById('tooltip-forecast-row');
+      const originRow = document.getElementById('tooltip-origin-row');
+      const originEl = document.getElementById('tooltip-origin');
+
+      const crosshair = document.getElementById('chart-crosshair-x');
+      const dot = document.getElementById('chart-crosshair-dot');
+
+      // Hovering next-session Latest AI Direction Forecast column
+      if (showDirectionColumn && svgX >= dividerX) {
+        if (crosshair) crosshair.style.display = 'none';
+        if (dot) dot.style.display = 'none';
+        if (tooltip) {
+          const dirArrow = activeDirection === 'UP' ? '↑' : '↓';
+          if (instEl) instEl.textContent = `${ChartState.activeSymbol} (${data.instrument_name || 'NSE'})`;
+          if (timeEl) timeEl.textContent = `${nextSessionDateShort} (Next NSE Session)`;
+          if (priceRow) priceRow.style.display = 'flex';
+          if (priceEl) priceEl.textContent = `Ref Close: ${formatPriceINR(lastCoord.pt.close)}`;
+          if (changeRow) changeRow.style.display = 'none';
+          if (forecastLabelEl) forecastLabelEl.textContent = 'Latest AI Direction:';
+          if (forecastEl) forecastEl.textContent = `${dirArrow} ${activeDirection} · ${activeProbText}`;
+          if (forecastRow) forecastRow.style.display = 'flex';
+          if (originRow) originRow.style.display = 'flex';
+          if (originEl) originEl.textContent = 'Numerical target unavailable';
+
+          const wrapRect = svg.parentElement.getBoundingClientRect();
+          let leftPx = e.clientX - wrapRect.left - 250;
+          const topPx = e.clientY - wrapRect.top - 10;
+          tooltip.style.left = `${Math.max(10, leftPx)}px`;
+          tooltip.style.top = `${Math.max(10, topPx)}px`;
+          tooltip.style.display = 'block';
+        }
+        return;
+      }
+
       let closest = coords[0];
       let minDiff = Infinity;
       for (let i = 0; i < coords.length; i++) {
@@ -730,8 +926,6 @@
         }
       }
 
-      const crosshair = document.getElementById('chart-crosshair-x');
-      const dot = document.getElementById('chart-crosshair-dot');
       if (crosshair && dot) {
         crosshair.setAttribute('x1', closest.x.toFixed(1));
         crosshair.setAttribute('x2', closest.x.toFixed(1));
@@ -743,6 +937,8 @@
 
       if (tooltip) {
         const pt = closest.pt;
+        const ptDateKey = pt.timestamp ? pt.timestamp.slice(0, 10) : '';
+        const hp = histByTargetDate.get(ptDateKey);
         const dt = new Date(pt.timestamp);
         const timeStr =
           ChartState.activeRange === 'today' || ChartState.activeRange === '5d'
@@ -761,16 +957,11 @@
               year: 'numeric',
             });
 
-        const instEl = document.getElementById('tooltip-instrument');
-        const timeEl = document.getElementById('tooltip-time');
-        const priceEl = document.getElementById('tooltip-price');
-        const changeEl = document.getElementById('tooltip-change');
-        const forecastEl = document.getElementById('tooltip-forecast');
-        const forecastRow = document.getElementById('tooltip-forecast-row');
-
         if (instEl) instEl.textContent = `${ChartState.activeSymbol} (${data.instrument_name || 'NSE'})`;
         if (timeEl) timeEl.textContent = timeStr;
+        if (priceRow) priceRow.style.display = 'flex';
         if (priceEl) priceEl.textContent = formatPriceINR(pt.close);
+        if (changeRow) changeRow.style.display = 'flex';
         if (changeEl) {
           const chg = pt.change || 0;
           const pct = pt.change_percent || 0;
@@ -778,21 +969,36 @@
           changeEl.textContent = `${sign}₹${chg.toFixed(2)} (${sign}${pct.toFixed(2)}%)`;
           changeEl.style.color = chg >= 0 ? 'var(--color-up)' : 'var(--color-down)';
         }
-        if (forecastEl && forecastRow) {
-          if (hasNumericalTarget && hasCompatibleForecastTimestamp) {
-            const forecastDate = new Date(forecast.timestamp).toLocaleDateString('en-IN', {
-              timeZone: 'Asia/Kolkata',
-              day: '2-digit',
-              month: 'short',
-              year: 'numeric',
-            });
+
+        if (forecastRow && forecastEl) {
+          if (hp) {
+            const hpArrow = hp.predicted_direction === 'UP' ? '↑' : '↓';
+            const hpProb = typeof hp.probability === 'number' && Number.isFinite(hp.probability)
+              ? `${(hp.probability * 100).toFixed(1)}%`
+              : '--';
+            if (forecastLabelEl) forecastLabelEl.textContent = 'Historical AI Direction:';
+            forecastEl.textContent = `${hpArrow} ${hp.predicted_direction} · ${hpProb}`;
+            forecastRow.style.display = 'flex';
+            if (originRow && originEl) {
+              const outLabel = hp.actual_direction
+                ? `Actual ${hp.actual_direction} (${hp.is_correct ? 'Match' : 'Miss'})`
+                : 'Outcome pending';
+              originEl.textContent = `${hp.origin_date} -> ${hp.target_date} • ${outLabel}`;
+              originRow.style.display = 'flex';
+            }
+          } else if (hasNumericalTarget && hasCompatibleForecastTimestamp) {
             const closeText = forecastClose === undefined ? formatPriceINR(forecastTarget) : formatPriceINR(forecastClose);
             const openText = forecastOpen === undefined ? '' : ` • Open ${formatPriceINR(forecastOpen)}`;
-            forecastEl.textContent = `${closeText} (${forecastDate}${openText})`;
+            if (forecastLabelEl) forecastLabelEl.textContent = 'AI Predicted Price:';
+            forecastEl.textContent = `${closeText} (${nextSessionDateShort}${openText})`;
+            forecastRow.style.display = 'flex';
+            if (originRow) originRow.style.display = 'none';
           } else {
+            if (forecastLabelEl) forecastLabelEl.textContent = 'Numerical Forecast:';
             forecastEl.textContent = 'Numerical forecast unavailable';
+            forecastRow.style.display = 'flex';
+            if (originRow) originRow.style.display = 'none';
           }
-          forecastRow.style.display = 'flex';
         }
 
         const wrapRect = svg.parentElement.getBoundingClientRect();

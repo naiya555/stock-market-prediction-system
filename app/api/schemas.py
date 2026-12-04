@@ -509,8 +509,28 @@ class ChartForecastPointResponse(BaseModel):
     direction: str
     reference_price: float
     predicted_price: Optional[float] = None
+    probability_up: Optional[float] = None
+    probability_down: Optional[float] = None
     horizon: str = "Next Trading Session (Close-to-Close)"
     label: str = "Model Forecast Point"
+
+
+class ChartHistoricalDirectionPointResponse(BaseModel):
+    """Verified historical directional prediction record mapped to its target session."""
+
+    prediction_id: str
+    origin_date: str
+    target_date: str
+    predicted_direction: str
+    probability: Optional[float] = None
+    probability_up: Optional[float] = None
+    probability_down: Optional[float] = None
+    model_name: str = "ensemble"
+    actual_direction: Optional[str] = None
+    actual_close: Optional[float] = None
+    reference_close: Optional[float] = None
+    actual_return_pct: Optional[float] = None
+    is_correct: Optional[bool] = None
 
 
 class ChartDataResponse(BaseModel):
@@ -522,6 +542,8 @@ class ChartDataResponse(BaseModel):
     interval: str
     data_points: List[ChartPointResponse]
     forecast_point: Optional[ChartForecastPointResponse] = None
+    historical_predictions: List[ChartHistoricalDirectionPointResponse] = Field(default_factory=list)
+    historical_numerical_available: bool = False
     last_updated: str
     source: str
     is_delayed: bool = True

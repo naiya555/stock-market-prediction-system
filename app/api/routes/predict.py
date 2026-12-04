@@ -4,7 +4,7 @@ Executes point-in-time quantitative time-series forecasting (XGBoost/LightGBM)
 and multi-agent ensemble synthesis (ML + Gemma 3 12B LLM) through canonical service contracts.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 import html
 import logging
 import math
@@ -26,6 +26,7 @@ from app.news.providers.base import BaseNewsProvider
 from app.api.schemas import (
     ChartDataResponse,
     ChartForecastPointResponse,
+    ChartHistoricalDirectionPointResponse,
     ChartPointResponse,
     DataQualityResponse,
     EnsembleDetailsResponse,
@@ -762,17 +763,29 @@ def get_chart_data(
             pts[i].change = round(diff, 2)
             pts[i].change_percent = round((diff / prev_c) * 100, 2) if prev_c > 0 else 0.0
 
-    # Build forecast point if available
+    # Build forecast point and genuine historical directional records (read-only)
     f_point = None
+    historical_preds: List[ChartHistoricalDirectionPointResponse] = []
     try:
         from app.market.session import NSE_HOLIDAYS_2026, _get_next_trading_day
-        latest_preds = repository.list_predictions(symbol=canon_sym, limit=1)
-        if latest_preds:
-            p = latest_preds[0]
+
+        def _parse_ist_date(raw_ts: Any) -> Optional[date]:
+            if not raw_ts:
+                return None
+            dt = datetime.fromisoformat(str(raw_ts))
+            if dt.tzinfo is not None:
+                dt = dt.astimezone(ZoneInfo("Asia/Kolkata"))
+            return dt.date()
+
+        recent_preds = repository.list_predictions(symbol=canon_sym, limit=200)
+        latest_target_str: Optional[str] = None
+        if recent_preds:
+            p = recent_preds[0]
             if p.get("predicted_direction") in ("UP", "DOWN") and pts:
                 last_pt = pts[-1]
                 last_dt = datetime.fromisoformat(last_pt.timestamp)
                 next_session_day = _get_next_trading_day(last_dt.date(), NSE_HOLIDAYS_2026)
+                latest_target_str = next_session_day.isoformat()
                 target_dt = datetime.combine(
                     next_session_day,
                     last_dt.timetz() if last_dt.tzinfo else last_dt.time(),
@@ -782,9 +795,76 @@ def get_chart_data(
                     direction=p["predicted_direction"],
                     reference_price=last_pt.close,
                     predicted_price=None,
+                    probability_up=p.get("probability_up"),
+                    probability_down=p.get("probability_down"),
                     horizon="Next Trading Session (Close-to-Close)",
                     label=f"Predicted {p['predicted_direction']} (Direction Only — Numerical Forecast Unavailable)",
                 )
+
+        # Resolve realized outcomes in-memory from retrieved bars / persisted actuals (never fabricate or write DB)
+        pts_by_date = {pt.timestamp[:10]: pt for pt in pts}
+        seen_pairs: set[tuple[str, str]] = set()
+        for rec in recent_preds:
+            direction = rec.get("predicted_direction")
+            if direction not in ("UP", "DOWN"):
+                continue
+            origin_d = _parse_ist_date(rec.get("latest_input_timestamp") or rec.get("prediction_timestamp"))
+            if origin_d is None:
+                continue
+            origin_str = origin_d.isoformat()
+            target_str = _get_next_trading_day(origin_d, NSE_HOLIDAYS_2026).isoformat()
+            if latest_target_str and target_str >= latest_target_str:
+                continue
+            pair = (origin_str, target_str)
+            if pair in seen_pairs:
+                continue
+            seen_pairs.add(pair)
+
+            p_up = rec.get("probability_up")
+            p_down = rec.get("probability_down")
+            prob = p_up if direction == "UP" else p_down
+
+            actual_dir: Optional[str] = None
+            actual_close: Optional[float] = None
+            ref_close: Optional[float] = None
+            actual_ret_pct: Optional[float] = None
+            is_correct: Optional[bool] = None
+
+            persisted_actual = repository.get_actual(rec["prediction_id"])
+            if persisted_actual and persisted_actual.get("actual_direction") in ("UP", "DOWN"):
+                actual_dir = persisted_actual["actual_direction"]
+                actual_close = persisted_actual.get("actual_close")
+                actual_ret_pct = persisted_actual.get("actual_return")
+                is_correct = persisted_actual.get("is_correct")
+            else:
+                origin_pt = pts_by_date.get(origin_str)
+                target_pt = pts_by_date.get(target_str)
+                if origin_pt is not None and target_pt is not None and origin_pt.close > 0:
+                    ref_close = origin_pt.close
+                    actual_close = target_pt.close
+                    diff = target_pt.close - origin_pt.close
+                    actual_ret_pct = round((diff / origin_pt.close) * 100.0, 2)
+                    actual_dir = "UP" if diff >= 0 else "DOWN"
+                    is_correct = (actual_dir == direction)
+
+            historical_preds.append(
+                ChartHistoricalDirectionPointResponse(
+                    prediction_id=rec["prediction_id"],
+                    origin_date=origin_str,
+                    target_date=target_str,
+                    predicted_direction=direction,
+                    probability=prob,
+                    probability_up=p_up,
+                    probability_down=p_down,
+                    model_name=rec.get("model_name") or "ensemble",
+                    actual_direction=actual_dir,
+                    actual_close=actual_close,
+                    reference_close=ref_close,
+                    actual_return_pct=actual_ret_pct,
+                    is_correct=is_correct,
+                )
+            )
+        historical_preds.sort(key=lambda item: (item.target_date, item.origin_date))
     except Exception as exc:
         logger.warning("Could not append forecast point to chart: %s", exc)
 
@@ -797,6 +877,8 @@ def get_chart_data(
         interval=interval_str,
         data_points=pts,
         forecast_point=f_point,
+        historical_predictions=historical_preds,
+        historical_numerical_available=False,
         last_updated=now_ist_str,
         source=source_name,
         is_delayed=True,

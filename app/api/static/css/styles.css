@@ -3210,7 +3210,38 @@ code, .font-mono {
 }
 
 .legend-line-predicted {
-  border-top: 2.5px dashed #b45309;
+  border-top: 2.5px dotted #b45309;
+}
+
+.legend-dir-swatch {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1px 6px;
+  border-radius: 4px;
+  font-size: 0.7rem;
+  font-weight: 700;
+  background: #eaf3f0;
+  color: #147d52;
+  border: 1px solid #b8d8cc;
+}
+
+.legend-dir-swatch.down {
+  background: #fbeeed;
+  color: #b44942;
+  border-color: #e4bebe;
+}
+
+.chart-numerical-note {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  border-radius: 4px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: #34434c;
+  background: #f3f1ea;
+  border: 1px solid #d3d0c7;
 }
 
 .chart-forecast-status {
@@ -3227,6 +3258,83 @@ code, .font-mono {
 
 .chart-forecast-status:empty {
   display: none;
+}
+
+.chart-direction-ribbon {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: #faf9f5;
+  border: 1px solid #d9d6ce;
+}
+
+.dir-ribbon-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 8px;
+  font-size: 0.78rem;
+  color: #213038;
+  font-weight: 600;
+}
+
+.dir-ribbon-sub {
+  font-size: 0.72rem;
+  font-weight: 500;
+  color: #4b5963;
+}
+
+.dir-ribbon-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.dir-ribbon-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 6px;
+  background: #ffffff;
+  border: 1px solid #d3d0c7;
+  font-size: 0.75rem;
+  color: #1c2830;
+}
+
+.dir-ribbon-chip.up {
+  border-left: 3px solid #147d52;
+}
+
+.dir-ribbon-chip.down {
+  border-left: 3px solid #b44942;
+}
+
+.dir-badge-up {
+  color: #147d52;
+  font-weight: 700;
+}
+
+.dir-badge-down {
+  color: #b44942;
+  font-weight: 700;
+}
+
+.dir-outcome-hit {
+  color: #147d52;
+  font-weight: 600;
+}
+
+.dir-outcome-miss {
+  color: #b44942;
+  font-weight: 600;
+}
+
+.dir-outcome-pending {
+  color: #4b5963;
+  font-weight: 500;
 }
 
 .trend-svg {
