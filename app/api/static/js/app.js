@@ -653,10 +653,10 @@
     if (forecastStatusEl) {
       if (hasDirectionalForecast) {
         const dirArrow = activeDirection === 'UP' ? '↑' : '↓';
-        forecastStatusEl.textContent = `AI Direction Forecast (${nextSessionDateShort}): ${dirArrow} ${activeDirection} · ${activeProbText}`;
+        forecastStatusEl.textContent = `Latest AI Direction Forecast (${nextSessionDateShort}): ${dirArrow} ${activeDirection} · ${activeProbText}`;
         forecastStatusEl.style.color = activeDirection === 'UP' ? '#147d52' : '#b44942';
       } else {
-        forecastStatusEl.textContent = 'AI Direction Forecast: Unavailable';
+        forecastStatusEl.textContent = 'Latest AI Direction Forecast: Unavailable';
         forecastStatusEl.style.color = '';
       }
     }
@@ -860,16 +860,16 @@
     let histBannerBorder = '#e5cfa8';
     let histBannerFg = '#9a3412';
     if (histPoints.length >= 2) {
-      histBannerText = `Historical AI: ${histPoints.length} logged sessions (0–100% Prob axis)`;
+      histBannerText = `Historical AI Probability: ${histPoints.length} logged sessions (0–100% scale, not price)`;
       histBannerBg = '#fff7ed';
       histBannerBorder = '#fdba74';
       histBannerFg = '#9a3412';
     } else if (histPoints.length === 1) {
-      histBannerText = 'Limited history: 1 logged session (need ≥2 for dotted trend line)';
+      histBannerText = 'Historical AI Direction: 1 logged session (need ≥2 for dotted probability line)';
     } else if (histPreds.length > 0) {
       const firstDate = histPreds[0].target_date;
       const lastDate = histPreds[histPreds.length - 1].target_date;
-      histBannerText = `${histPreds.length} logged prediction${histPreds.length === 1 ? '' : 's'} (${firstDate}..${lastDate}) outside ${ChartState.activeRange.toUpperCase()} — select 6M/1Y`;
+      histBannerText = `${histPreds.length} historical AI prediction${histPreds.length === 1 ? '' : 's'} (${firstDate}..${lastDate}) outside ${ChartState.activeRange.toUpperCase()} — select 6M/1Y`;
     } else {
       histBannerText = `No logged historical AI predictions for ${ChartState.activeSymbol}`;
       histBannerBg = '#f3f1ea';
@@ -919,8 +919,8 @@
         }).join('');
         ribbonEl.innerHTML = `
           <div class="dir-ribbon-header">
-            <span>Historical AI Direction Records (${histPreds.length} logged session${histPreds.length === 1 ? '' : 's'})</span>
-            <span class="dir-ribbon-sub">Historical numerical price forecasts do not exist; probabilities plotted on right 0–100% scale</span>
+            <span>Historical AI Direction &amp; Probability Records (${histPreds.length} logged session${histPreds.length === 1 ? '' : 's'})</span>
+            <span class="dir-ribbon-sub">Numerical Price Forecast: Unavailable; orange dotted line shows probability (0–100% scale), markers show UP/DOWN direction</span>
           </div>
           <div class="dir-ribbon-list">${chipsHtml}</div>
         `;

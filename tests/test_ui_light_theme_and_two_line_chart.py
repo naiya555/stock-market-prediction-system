@@ -54,20 +54,24 @@ def test_light_theme_tokens_and_no_dark_panel_leftovers():
 
 
 def test_chart_legend_and_markup_for_enhanced_market_chart(client: TestClient):
-    """Verify chart HTML legend contains Actual Price, Historical AI Predictions, AI Direction Forecast, and unavailability note."""
+    """Verify chart HTML legend distinguishes price, probability, direction, and unavailable numerical forecast."""
     res = client.get("/ui")
     assert res.status_code == 200
     html = res.text
 
     assert "Actual Price" in html
-    assert "Historical AI Predictions (Prob %)" in html
-    assert "AI Direction Forecast" in html
-    assert "Numerical Price Forecast: Unavailable" in html
+    assert "Historical AI Probability (dotted orange, 0–100% scale)" in html
+    assert "Historical AI Direction (UP/DOWN markers)" in html
+    assert "Latest AI Direction Forecast" in html
+    assert "Numerical Price Forecast:" in html
+    assert "Unavailable" in html
     assert 'id="chart-forecast-status"' in html
     assert 'id="chart-direction-ribbon"' in html
-    assert 'id="legend-historical-numerical" style="display:none;"' in html
+    assert 'id="legend-historical-numerical"' in html
+    assert 'class="legend-item is-hidden"' in html
     assert 'id="tooltip-origin-row"' in html
     assert 'class="chart-pill-btn active" data-range="6m"' in html
+    assert "style=" not in html
     assert "20D Average" not in html
     assert "50D Average" not in html
     assert "Historical Close" not in html
@@ -78,6 +82,23 @@ def test_chart_legend_and_markup_for_enhanced_market_chart(client: TestClient):
         assert f'data-symbol="{sym}"' in html
     for rng in ("today", "5d", "1m", "6m", "1y"):
         assert f'data-range="{rng}"' in html
+
+
+def test_css_vendor_prefix_and_scrollbar_compatibility():
+    """Verify CSS vendor prefixes and scrollbar compatibility rules follow proper ordering."""
+    css = (STATIC_DIR / "css" / "styles.css").read_text(encoding="utf-8")
+
+    # WebKit backdrop-filter must precede unprefixed backdrop-filter
+    assert css.index("-webkit-backdrop-filter: blur(16px);") < css.index("backdrop-filter: blur(16px);")
+    assert css.index("-webkit-backdrop-filter: none;") < css.index("backdrop-filter: none;")
+
+    # WebKit user-select must precede user-select at both locations
+    assert css.count("-webkit-user-select: none;") >= 2
+    assert css.index("-webkit-user-select: none;") < css.index("user-select: none;")
+
+    # Progressive scrollbar hiding keeps WebKit scrollbar rule alongside @supports(scrollbar-width)
+    assert "@supports (scrollbar-width: none)" in css
+    assert ".nav-tabs-bar::-webkit-scrollbar" in css
 
 
 def test_chart_js_enhanced_rendering_and_no_fabricated_forecast(client: TestClient):

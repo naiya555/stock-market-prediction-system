@@ -7,7 +7,7 @@
   <title>Indian Stock Market Analysis & Prediction Platform</title>
   <meta name="description"
     content="Professional Indian stock market analysis platform combining quantitative gradient-boosted ML (XGBoost/LightGBM) with qualitative contextual AI reasoning (Gemma 3 12B) and macroeconomic event tracking.">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261204-chart-v3">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261204-chart-v5">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -73,8 +73,8 @@
         <span class="tab-label">Market Events</span>
       </button>
       <!-- Secondary / Diagnostic Health Tab (Preserved for backward test compatibility) -->
-      <button class="nav-tab nav-tab-secondary" id="tab-btn-health" role="tab" aria-selected="false"
-        aria-controls="tab-panel-health" style="display: none;">
+      <button class="nav-tab nav-tab-secondary is-hidden" id="tab-btn-health" role="tab" aria-selected="false"
+        aria-controls="tab-panel-health">
         <span class="tab-icon">🩺</span>
         <span class="tab-label">System Readiness</span>
       </button>
@@ -227,8 +227,7 @@
 
               <div class="interactive-chart-wrapper" id="dash-chart-container">
                 <!-- Interactive SVG Trend Chart -->
-                <svg viewBox="0 0 760 265" class="trend-svg" id="dash-trend-svg" aria-label="Interactive Market Chart"
-                  style="width:100%; height:265px; display:block;">
+                <svg viewBox="0 0 760 265" class="trend-svg" id="dash-trend-svg" aria-label="Interactive Market Chart">
                   <!-- Populated dynamically by app.js renderInteractiveChart -->
                 </svg>
 
@@ -241,16 +240,16 @@
                       id="tooltip-price" class="font-mono">--</strong></div>
                   <div class="chart-tooltip-row" id="tooltip-change-row"><span>Change:</span> <strong
                       id="tooltip-change" class="font-mono">--</strong></div>
-                  <div class="chart-tooltip-row" id="tooltip-forecast-row" style="display:none;"><span
-                      id="tooltip-forecast-label">AI Direction Forecast:</span> <strong id="tooltip-forecast"
+                  <div class="chart-tooltip-row is-hidden" id="tooltip-forecast-row"><span
+                      id="tooltip-forecast-label">Latest AI Direction Forecast:</span> <strong id="tooltip-forecast"
                       class="font-mono">--</strong></div>
-                  <div class="chart-tooltip-row" id="tooltip-origin-row" style="display:none;"><span>Origin /
+                  <div class="chart-tooltip-row is-hidden" id="tooltip-origin-row"><span>Origin /
                       Outcome:</span> <strong id="tooltip-origin" class="font-mono">--</strong></div>
                 </div>
               </div>
 
               <!-- Historical Directional Prediction Alternative Ribbon -->
-              <div class="chart-direction-ribbon" id="chart-direction-ribbon" style="display:none;"
+              <div class="chart-direction-ribbon is-hidden" id="chart-direction-ribbon"
                 aria-label="Historical AI Directional Predictions"></div>
 
               <!-- Chart Footer Status & Legend -->
@@ -258,11 +257,15 @@
                 <div class="chart-legend-row" id="chart-legend-row">
                   <span class="legend-item"><span class="legend-line legend-line-actual"></span> Actual Price</span>
                   <span class="legend-item" id="legend-historical-predictions"><span
-                      class="legend-line legend-line-predicted"></span> Historical AI Predictions (Prob %)</span>
-                  <span class="legend-item" id="legend-historical-numerical" style="display:none;"><span
-                      class="legend-line legend-line-predicted"></span> Historical AI Predictions</span>
+                      class="legend-line legend-line-predicted"></span> Historical AI Probability (dotted orange, 0–100%
+                    scale)</span>
+                  <span class="legend-item" id="legend-historical-direction"><span class="legend-markers-swatch"><span
+                        class="dir-dot-up"></span>/<span class="dir-dot-down"></span></span> Historical AI Direction
+                    (UP/DOWN markers)</span>
+                  <span class="legend-item is-hidden" id="legend-historical-numerical"><span
+                      class="legend-line legend-line-predicted"></span> Historical AI Predicted Price</span>
                   <span class="legend-item" id="legend-latest-direction"><span class="legend-dir-swatch"
-                      id="legend-dir-swatch">&uarr;/&darr;</span> AI Direction Forecast</span>
+                      id="legend-dir-swatch">&uarr;/&darr;</span> Latest AI Direction Forecast</span>
                   <span class="chart-numerical-note" id="chart-numerical-note">Numerical Price Forecast:
                     Unavailable</span>
                   <span class="chart-forecast-status" id="chart-forecast-status"></span>
@@ -293,7 +296,7 @@
                     <li>Long-term price positioning maintained well above the 200-day moving average.</li>
                   </ul>
                 </div>
-                <div class="factor-group" style="margin-top: 1rem;">
+                <div class="factor-group mt-1r">
                   <h4 class="factor-subhead text-rose">Downside Risks & Headwinds</h4>
                   <ul class="clean-factor-list" id="dash-neg-factors">
                     <li>Short-term technical momentum indicators (MACD/ROC) show temporary mean-reversion pressure.</li>
@@ -305,7 +308,7 @@
           </div>
 
           <!-- Quick Instrument Catalog Grid -->
-          <div class="card" style="margin-top: 1.5rem;">
+          <div class="card mt-15r">
             <div class="card-header">
               <div>
                 <h3 class="card-title">Tracked Instruments & Capability Directory</h3>
@@ -409,10 +412,8 @@
                 <div class="form-row-grid">
                   <div class="form-group">
                     <label for="model-select" class="form-label">Automated Model Pipeline</label>
-                    <div class="routing-summary-box"
-                      style="padding: 0.65rem 0.85rem; background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: 6px; font-size: 0.875rem; color: var(--text-main);">
-                      <span class="badge badge-purple" id="automated-routing-badge"
-                        style="margin-right: 0.5rem;">Automated Routing</span>
+                    <div class="routing-summary-box">
+                      <span class="badge badge-purple mr-05r" id="automated-routing-badge">Automated Routing</span>
                       <span>Evaluated Multi-Agent Ensemble (Quantitative ML + Gemma 3 12B)</span>
                     </div>
                     <input type="hidden" id="model-select" name="model_name" value="auto">
@@ -429,7 +430,7 @@
                       class="form-range" aria-label="Quantitative ML weight percentage">
                   </div>
                 </div>
-                <div class="form-row-grid" style="margin-top: 1rem;">
+                <div class="form-row-grid mt-1r">
                   <div class="form-group">
                     <label for="lookback-days-input" class="form-label">Historical Warmup Lookback (days)</label>
                     <input type="number" id="lookback-days-input" name="lookback_days" class="form-input" value="1825"
@@ -440,7 +441,7 @@
                     <input type="number" id="max-stale-days-input" name="max_stale_days" class="form-input" value="7"
                       min="1" max="90">
                   </div>
-                  <div class="form-group flex-row align-center" style="padding-top: 1.75rem;">
+                  <div class="form-group flex-row align-center pt-175r">
                     <input type="checkbox" id="persist-checkbox" name="persist" checked class="form-checkbox">
                     <label for="persist-checkbox" class="checkbox-label">Log prediction to immutable audit
                       database</label>
@@ -451,7 +452,7 @@
           </form>
 
           <!-- Dismissible Alert Banner -->
-          <div id="prediction-alert" class="alert-banner" role="alert" style="display: none;">
+          <div id="prediction-alert" class="alert-banner is-hidden" role="alert">
             <div class="alert-content">
               <span class="alert-icon" id="alert-icon">⚠️</span>
               <div class="alert-message-group">
@@ -460,7 +461,7 @@
               </div>
             </div>
             <div class="alert-actions">
-              <button type="button" class="btn btn-sm btn-retry-alert" id="alert-retry-btn" style="display: none;">
+              <button type="button" class="btn btn-sm btn-retry-alert is-hidden" id="alert-retry-btn">
                 Retry Prediction
               </button>
               <button type="button" class="alert-close" id="alert-close-btn" aria-label="Dismiss alert">&times;</button>
@@ -471,10 +472,10 @@
         <!-- =============================================================== -->
         <!-- RESULTS CONTAINER                                               -->
         <!-- =============================================================== -->
-        <div id="prediction-results-container" class="results-container" style="display: none;">
+        <div id="prediction-results-container" class="results-container is-hidden">
 
           <!-- Blocked Instrument Educational Callout -->
-          <div class="card result-card blocked-card" id="result-blocked-card" style="display: none;">
+          <div class="card result-card blocked-card is-hidden" id="result-blocked-card">
             <div class="blocked-header">
               <span class="blocked-icon">🛡️</span>
               <div>
@@ -524,7 +525,7 @@
               <div class="forecast-horizon-box">
                 <span class="horizon-title">Forecast Horizon</span>
                 <span class="horizon-val" id="res-forecast-horizon">Next Trading Session (Close-to-Close)</span>
-                <span class="distinction-meta" id="res-forecast-meta" style="display: none;">Target Price: Unsupported /
+                <span class="distinction-meta is-hidden" id="res-forecast-meta">Target Price: Unsupported /
                   Not Modeled</span>
               </div>
             </div>
@@ -595,7 +596,7 @@
                 </div>
 
                 <!-- Historical Fact vs. Forward Prediction distinction bar -->
-                <div class="distinction-bar" id="res-distinction-bar" style="margin-top: 1rem;">
+                <div class="distinction-bar mt-1r" id="res-distinction-bar">
                   <div class="distinction-item observed-fact">
                     <span class="distinction-tag">HISTORICAL OBSERVED FACT</span>
                     <span class="distinction-val">Last Observed Price</span>
@@ -611,9 +612,9 @@
                 </div>
 
                 <!-- Estimated Probabilities -->
-                <div class="prob-bars-container" style="margin-top: 1rem;">
+                <div class="prob-bars-container mt-1r">
                   <div class="prob-bar-wrapper">
-                    <div class="prob-bar-fill" id="res-prob-bar-fill" style="width: 50%;"></div>
+                    <div class="prob-bar-fill" id="res-prob-bar-fill"></div>
                   </div>
                   <div class="prob-labels-row font-mono">
                     <span class="prob-down-label" id="res-prob-down">P(DOWN): --</span>
@@ -622,7 +623,7 @@
                 </div>
 
                 <!-- Volatility-Anchored Expected Range (Target Range) -->
-                <div class="target-range-box" id="target-range-metric-item" style="display: none; margin-top: 1rem;">
+                <div class="target-range-box is-hidden mt-1r" id="target-range-metric-item">
                   <span class="metric-label">Volatility-Anchored Expected Range (1-Session ATR-14)</span>
                   <div class="range-bounds-row">
                     <div class="range-bound lower">
@@ -722,7 +723,7 @@
             </div>
 
             <!-- Agreement & Divergence Banner (Ensemble only) -->
-            <div class="agreement-banner" id="res-agreement-banner" style="display: none;">
+            <div class="agreement-banner is-hidden" id="res-agreement-banner">
               <div class="agreement-icon" id="res-agreement-icon">🤝</div>
               <div class="agreement-text-group">
                 <div class="agreement-title-row">
@@ -903,19 +904,16 @@
           </div>
 
           <!-- Comparative Model Performance Summary -->
-          <div class="card mb-4" id="model-comparison-card"
-            style="background: var(--bg-surface); border: 1px solid var(--border-card); border-radius: 8px; padding: 1rem; margin-bottom: 1.5rem;">
-            <div
-              style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 0.75rem; flex-wrap: wrap; gap: 0.5rem;">
-              <h3
-                style="font-size: 1rem; font-weight: 600; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+          <div class="card mb-4 comparison-card" id="model-comparison-card">
+            <div class="comparison-card-header">
+              <h3 class="comparison-card-title">
                 <span>⚖️</span> Comparative Model Performance (ML vs. LLM vs. Ensemble)
               </h3>
-              <span id="comparison-lift-badge" class="badge badge-info" style="font-size: 0.75rem;">Awaiting Verified
+              <span id="comparison-lift-badge" class="badge badge-info comparison-badge-sm">Awaiting Verified
                 Sessions</span>
             </div>
-            <div class="table-container" style="margin-bottom: 0.5rem;">
-              <table class="data-table" id="comparison-table" style="font-size: 0.85rem;"
+            <div class="table-container mb-05r">
+              <table class="data-table comparison-table-sm" id="comparison-table"
                 aria-label="Comparative Model Evaluation Table">
                 <thead>
                   <tr>
@@ -935,7 +933,7 @@
                 </tbody>
               </table>
             </div>
-            <div id="comparison-pairwise-text" style="font-size: 0.75rem; color: var(--text-muted); line-height: 1.5;">
+            <div id="comparison-pairwise-text" class="comparison-pairwise-note">
             </div>
           </div>
 
@@ -1025,7 +1023,7 @@
           </div>
 
           <!-- Events Search Input -->
-          <div class="events-search-bar" style="margin-bottom: 1rem;">
+          <div class="events-search-bar mb-1r">
             <input type="text" id="events-search-input" class="form-input form-input-sm"
               placeholder="Search event titles, policies, circulars...">
           </div>
@@ -1142,7 +1140,7 @@
         <div class="message-bubble">
           <p>Hello. I am your AI Market Assistant. I can help explain directional forecasts, market terminology (like
             Repo Rate or Inflation), regulatory announcements, and instrument capabilities.</p>
-          <p style="margin-top: 0.5rem; font-size: 0.8rem; color: var(--text-muted);">How can I assist your market
+          <p class="chat-assist-note">How can I assist your market
             analysis today?</p>
         </div>
         <span class="message-time">Platform Assistant</span>
@@ -1165,7 +1163,7 @@
   </aside>
 
   <!-- JavaScript Entry Point -->
-  <script src="/static/js/app.js?v=20261204-chart-v4"></script>
+  <script src="/static/js/app.js?v=20261204-chart-v5"></script>
 </body>
 
 </html>
