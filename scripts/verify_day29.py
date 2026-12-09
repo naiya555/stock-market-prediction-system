@@ -8,10 +8,10 @@ Verifies:
 5. Strict point-in-time temporal isolation preventing look-ahead leakage.
 """
 
-from datetime import datetime, timedelta, timezone
 import json
-from pathlib import Path
 import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 # Configure UTF-8 encoding on Windows if supported
@@ -42,7 +42,7 @@ IST = ZoneInfo("Asia/Kolkata")
 
 def main() -> int:
     setup_logging("INFO")
-    now_ist = datetime.now(timezone.utc).astimezone(IST)
+    now_ist = datetime.now(UTC).astimezone(IST)
 
     print("=" * 80)
     print("DAY 29 VERIFICATION: MACROECONOMIC, REGULATORY & EXTERNAL EVENTS FOUNDATION")

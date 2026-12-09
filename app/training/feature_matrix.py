@@ -26,10 +26,10 @@ Architectural Design & Invariants:
    by implicit array indexing.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-import math
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -52,14 +52,14 @@ from app.prediction.target import (
 logger = get_logger(__name__)
 
 # Canonical metadata and target columns (strictly forbidden from appearing in feature matrix X)
-FORBIDDEN_FEATURE_PATTERNS: Tuple[str, ...] = (
+FORBIDDEN_FEATURE_PATTERNS: tuple[str, ...] = (
     "target",
     "next_",
     "future",
     "outcome",
 )
 
-METADATA_COLUMNS: List[str] = [
+METADATA_COLUMNS: list[str] = [
     "symbol",
     "timestamp",
     "next_timestamp",
@@ -67,14 +67,14 @@ METADATA_COLUMNS: List[str] = [
     "next_close",
 ]
 
-TARGET_COLUMNS: List[str] = [
+TARGET_COLUMNS: list[str] = [
     "target_return",
     "target_direction",
     "target_binary",
 ]
 
 # Canonical ordered list of numeric model feature column names
-FEATURE_COLUMNS: List[str] = [
+FEATURE_COLUMNS: list[str] = [
     # 1. OHLCV Raw Price & Volume
     "open",
     "high",
@@ -123,7 +123,7 @@ FEATURE_COLUMNS: List[str] = [
 ]
 
 # Canonical ordered list of numeric index feature column names (close-only indicators)
-INDEX_FEATURE_COLUMNS: List[str] = [
+INDEX_FEATURE_COLUMNS: list[str] = [
     # 1. Close Price (level)
     "close",
     # 2. Returns & Volatility
@@ -153,7 +153,7 @@ INDEX_FEATURE_COLUMNS: List[str] = [
 ]
 
 
-def encode_candle_direction(direction: Optional[str]) -> float:
+def encode_candle_direction(direction: str | None) -> float:
     """Encode categorical candle direction to numerical value (+1.0, -1.0, 0.0, or NaN)."""
     if direction is None:
         return np.nan
@@ -167,7 +167,7 @@ def encode_candle_direction(direction: Optional[str]) -> float:
     return np.nan
 
 
-def encode_trend_regime(regime: Optional[str]) -> float:
+def encode_trend_regime(regime: str | None) -> float:
     """Encode categorical trend regime to numerical value (+1.0, -1.0, 0.0, or NaN)."""
     if regime is None:
         return np.nan
@@ -206,8 +206,8 @@ def validate_chronological_integrity(records: Sequence[MarketOHLCV]) -> None:
     if not records:
         return
 
-    seen_timestamps: Dict[str, Set[datetime]] = {}
-    last_timestamp: Dict[str, datetime] = {}
+    seen_timestamps: dict[str, set[datetime]] = {}
+    last_timestamp: dict[str, datetime] = {}
 
     for r in records:
         sym = r.symbol
@@ -250,12 +250,12 @@ class FeatureMatrixDataset:
     X: pd.DataFrame
     y: pd.Series
     metadata: pd.DataFrame
-    feature_names: List[str]
+    feature_names: list[str]
     total_rows: int
     labeled_rows: int
     unlabeled_rows: int
 
-    def missing_value_summary(self) -> Dict[str, int]:
+    def missing_value_summary(self) -> dict[str, int]:
         """Compute missing value (NaN) counts across all feature columns."""
         if self.X.empty:
             return {col: 0 for col in self.feature_names}
@@ -264,7 +264,7 @@ class FeatureMatrixDataset:
     def get_labeled_dataset(
         self,
         drop_incomplete_warmup: bool = False,
-    ) -> Tuple[pd.DataFrame, pd.Series, Dict[str, Any]]:
+    ) -> tuple[pd.DataFrame, pd.Series, dict[str, Any]]:
         """Extract labeled subset for supervised model training with transparent accounting.
 
         Args:
@@ -292,7 +292,7 @@ class FeatureMatrixDataset:
             X_sub = X_sub[complete_mask]
             y_sub = y_sub[complete_mask]
 
-        audit: Dict[str, Any] = {
+        audit: dict[str, Any] = {
             "initial_total_rows": self.total_rows,
             "unlabeled_final_rows_excluded": unlabeled_excluded,
             "incomplete_warmup_rows_excluded": warmup_excluded,
@@ -302,7 +302,7 @@ class FeatureMatrixDataset:
 
         return X_sub, y_sub, audit
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert dataset summary metrics to a serializable dictionary."""
         return {
             "symbol": self.symbol,
@@ -316,11 +316,11 @@ class FeatureMatrixDataset:
 
 
 def assemble_feature_matrix(
-    data: Union[MarketDataPipelineResult, Sequence[MarketOHLCV]],
+    data: MarketDataPipelineResult | Sequence[MarketOHLCV],
     swing_window: int = 2,
     min_swings: int = 2,
     only_latest: bool = False,
-    feature_columns: Optional[Sequence[str]] = None,
+    feature_columns: Sequence[str] | None = None,
 ) -> FeatureMatrixDataset:
     """Assemble an aligned, leakage-safe technical feature matrix joined with Day 15 targets.
 
@@ -362,7 +362,7 @@ def assemble_feature_matrix(
         chosen_features = list(FEATURE_COLUMNS)
 
     # Validate duplicate timestamps
-    seen_timestamps: Dict[str, Set[datetime]] = {}
+    seen_timestamps: dict[str, set[datetime]] = {}
     for r in input_records:
         if r.symbol not in seen_timestamps:
             seen_timestamps[r.symbol] = set()
@@ -396,8 +396,8 @@ def assemble_feature_matrix(
         )
 
     # Step 2: Compute Day 15 Prediction Targets
-    target_obs_list: List[TargetObservation] = generate_direction_targets(cleaned_records)
-    target_by_key: Dict[Tuple[str, datetime], TargetObservation] = {
+    target_obs_list: list[TargetObservation] = generate_direction_targets(cleaned_records)
+    target_by_key: dict[tuple[str, datetime], TargetObservation] = {
         (t.symbol, t.timestamp): t for t in target_obs_list
     }
 
@@ -418,7 +418,7 @@ def assemble_feature_matrix(
         indices_to_process = list(range(n_records))
 
     # Step 4: Extract and Aligned Feature Rows
-    rows: List[Dict[str, Any]] = []
+    rows: list[dict[str, Any]] = []
     indicators_list = pipeline_res.indicators
     returns_list = pipeline_res.features
 
@@ -437,7 +437,7 @@ def assemble_feature_matrix(
         ret = returns_list[i] if i < len(returns_list) else None
         trend_label = rolling_trends[0] if only_latest else (rolling_trends[i] if i < len(rolling_trends) else None)
 
-        row: Dict[str, Any] = {
+        row: dict[str, Any] = {
             # Metadata
             "symbol": bar.symbol,
             "timestamp": bar.timestamp,

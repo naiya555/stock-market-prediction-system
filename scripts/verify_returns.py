@@ -6,9 +6,9 @@ Verifies daily returns, rolling returns, standard deviation, and rolling volatil
 metrics on real cleaned historical bars for BHARTIARTL.NS.
 """
 
+import sys
 from datetime import datetime
 from pathlib import Path
-import sys
 
 # Attempt to configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -22,10 +22,9 @@ project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from app.core.schemas import MarketOHLCV
 from app.market.cleaner import clean_market_data
 from app.market.providers.yfinance_provider import YFinanceProvider
-from app.market.returns import ReturnFeatures, compute_market_returns
+from app.market.returns import compute_market_returns
 
 
 def _get_currency_symbol() -> str:

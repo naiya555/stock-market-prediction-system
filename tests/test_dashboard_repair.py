@@ -10,14 +10,11 @@ Verifies:
 7. Instrument catalog capability status API contract.
 """
 
-from pathlib import Path
-import tempfile
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from app.api.app import create_app
-from app.api.schemas import ChatRequest, PredictRequest
 from app.database.repository import PredictionRepository
 from app.prediction.router import CapabilityStatus, ModelRouter
 
@@ -35,12 +32,12 @@ def test_model_router_capabilities():
 
     # Supported equities and indices
     for sym in ["BHARTIARTL", "TCS", "NIFTY_50", "NIFTY_TELECOMMUNICATIONS"]:
-        canon, status, reason, prereq = router.inspect_instrument(sym)
+        _canon, status, _reason, prereq = router.inspect_instrument(sym)
         assert status == CapabilityStatus.SUPPORTED_AND_READY
         assert prereq is None
 
     # Unsupported equity
-    canon, status, reason, prereq = router.inspect_instrument("RELIANCE")
+    _canon, status, reason, prereq = router.inspect_instrument("RELIANCE")
     assert status == CapabilityStatus.UNSUPPORTED_BY_CURRENT_MODEL
     assert "equity model" in prereq.lower() or "training" in prereq.lower()
     assert "RELIANCE" in reason or "BHARTIARTL" in reason
@@ -173,7 +170,11 @@ def test_chat_endpoint_with_prediction_context(client: TestClient):
 
 def test_single_persistence_no_duplicate_predictions():
     """Verify that a single prediction call persists exactly 1 record, not duplicates."""
-    from app.prediction.contract import PredictionDataQuality, PredictionResult, PredictionStatus
+    from app.prediction.contract import (
+        PredictionDataQuality,
+        PredictionResult,
+        PredictionStatus,
+    )
 
     dq = PredictionDataQuality(
         total_bars_fetched=100,

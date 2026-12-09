@@ -27,10 +27,10 @@ Architectural Design & Invariants:
    - Uncalibrated probabilities; does not claim financial edge or calibrated odds.
 """
 
-from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -38,7 +38,6 @@ import pandas as pd
 from app.core.logging_config import get_logger
 from app.training.feature_matrix import (
     FEATURE_COLUMNS,
-    FORBIDDEN_FEATURE_PATTERNS,
     FeatureMatrixDataset,
     validate_feature_matrix_isolation,
 )
@@ -71,7 +70,7 @@ class XGBoostConfig:
     n_jobs: int = 1
     allow_missing: bool = False
 
-    def to_params_dict(self) -> Dict[str, Any]:
+    def to_params_dict(self) -> dict[str, Any]:
         """Convert configuration to parameter dictionary for xgb.train."""
         return {
             "objective": self.objective,
@@ -86,7 +85,7 @@ class XGBoostConfig:
             "nthread": self.n_jobs,
         }
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize configuration to a dictionary."""
         return asdict(self)
 
@@ -104,7 +103,7 @@ class ClassificationMetrics:
     precision: float
     recall: float
     f1: float
-    confusion_matrix: List[List[int]]  # [[TN, FP], [FN, TP]]
+    confusion_matrix: list[list[int]]  # [[TN, FP], [FN, TP]]
     true_positives: int
     true_negatives: int
     false_positives: int
@@ -117,14 +116,14 @@ class ClassificationMetrics:
     recall_down: float = 0.0
     f1_down: float = 0.0
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize metrics to a dictionary."""
         return asdict(self)
 
 
 def compute_classification_metrics(
-    y_true: Union[np.ndarray, pd.Series, Sequence[int]],
-    y_pred: Union[np.ndarray, pd.Series, Sequence[int]],
+    y_true: np.ndarray | pd.Series | Sequence[int],
+    y_pred: np.ndarray | pd.Series | Sequence[int],
 ) -> ClassificationMetrics:
     """Compute binary classification metrics with zero-division safety.
 
@@ -198,22 +197,22 @@ class ChronologicalSplitResult:
     y_train: pd.Series
     X_test: pd.DataFrame
     y_test: pd.Series
-    train_indices: List[int]
-    test_indices: List[int]
-    embargo_indices: List[int]
-    train_start_date: Optional[str]
-    train_end_date: Optional[str]
-    holdout_start_date: Optional[str]
-    holdout_end_date: Optional[str]
-    train_outcome_cutoff: Optional[str]
+    train_indices: list[int]
+    test_indices: list[int]
+    embargo_indices: list[int]
+    train_start_date: str | None
+    train_end_date: str | None
+    holdout_start_date: str | None
+    holdout_end_date: str | None
+    train_outcome_cutoff: str | None
     total_rows: int
     train_rows: int
     test_rows: int
     embargo_rows: int
-    metadata_train: Optional[pd.DataFrame] = None
-    metadata_test: Optional[pd.DataFrame] = None
+    metadata_train: pd.DataFrame | None = None
+    metadata_test: pd.DataFrame | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize split information to dictionary."""
         return {
             "total_rows": self.total_rows,
@@ -229,7 +228,7 @@ class ChronologicalSplitResult:
 
 
 def split_chronological_holdout(
-    data: Union[FeatureMatrixDataset, pd.DataFrame, Tuple[pd.DataFrame, pd.Series]],
+    data: FeatureMatrixDataset | pd.DataFrame | tuple[pd.DataFrame, pd.Series],
     test_ratio: float = 0.2,
     embargo_sessions: int = 1,
     min_train_samples: int = 20,
@@ -302,11 +301,11 @@ def split_chronological_holdout(
     test_df = sub_df.iloc[holdout_start_idx:].copy()
 
     # Extract dates if available in metadata
-    train_start_date: Optional[str] = None
-    train_end_date: Optional[str] = None
-    holdout_start_date: Optional[str] = None
-    holdout_end_date: Optional[str] = None
-    train_outcome_cutoff: Optional[str] = None
+    train_start_date: str | None = None
+    train_end_date: str | None = None
+    holdout_start_date: str | None = None
+    holdout_end_date: str | None = None
+    train_outcome_cutoff: str | None = None
 
     if "timestamp" in sub_df.columns:
         train_start_date = str(train_df["timestamp"].iloc[0])[:10]
@@ -376,22 +375,22 @@ class XGBoostDirectionClassifier:
     dependencies while maintaining strict schema, seed determinism, and serializability.
     """
 
-    def __init__(self, config: Optional[XGBoostConfig] = None) -> None:
+    def __init__(self, config: XGBoostConfig | None = None) -> None:
         """Initialize classifier with explicit configuration.
 
         Args:
             config: Baseline configuration dataclass (defaults to standard baseline).
         """
         self.config = config or XGBoostConfig()
-        self.booster: Optional[Any] = None
-        self.feature_names: List[str] = []
+        self.booster: Any | None = None
+        self.feature_names: list[str] = []
         self.is_fitted: bool = False
 
     def fit(
         self,
-        X: Union[pd.DataFrame, np.ndarray],
-        y: Union[pd.Series, np.ndarray, Sequence[int]],
-        feature_names: Optional[Sequence[str]] = None,
+        X: pd.DataFrame | np.ndarray,
+        y: pd.Series | np.ndarray | Sequence[int],
+        feature_names: Sequence[str] | None = None,
     ) -> "XGBoostDirectionClassifier":
         """Fit XGBoost binary classifier on training features and labels.
 
@@ -475,7 +474,7 @@ class XGBoostDirectionClassifier:
         self.is_fitted = True
         return self
 
-    def _prepare_dmatrix(self, X: Union[pd.DataFrame, np.ndarray]) -> Any:
+    def _prepare_dmatrix(self, X: pd.DataFrame | np.ndarray) -> Any:
         """Helper to create DMatrix with aligned feature names."""
         if not self.is_fitted or self.booster is None:
             raise ValueError("Classifier is not fitted yet. Call fit() before predicting.")
@@ -495,7 +494,7 @@ class XGBoostDirectionClassifier:
 
         return xgb.DMatrix(X_eval, feature_names=self.feature_names)
 
-    def predict_proba(self, X: Union[pd.DataFrame, np.ndarray]) -> np.ndarray:
+    def predict_proba(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         """Compute predicted class probabilities for input features.
 
         Args:
@@ -511,7 +510,7 @@ class XGBoostDirectionClassifier:
 
     def predict(
         self,
-        X: Union[pd.DataFrame, np.ndarray],
+        X: pd.DataFrame | np.ndarray,
         threshold: float = 0.5,
     ) -> np.ndarray:
         """Predict binary direction label (1 for UP, 0 for DOWN).
@@ -527,14 +526,14 @@ class XGBoostDirectionClassifier:
         return (proba > threshold).astype(int)
 
     @property
-    def feature_importances_(self) -> Dict[str, float]:
+    def feature_importances_(self) -> dict[str, float]:
         """Return feature importance scores (weight/frequency count) mapped to feature names."""
         if not self.is_fitted or self.booster is None:
             raise ValueError("Cannot extract feature importances from unfitted model.")
         score_dict = self.booster.get_score(importance_type="weight")
         return {name: float(score_dict.get(name, 0.0)) for name in self.feature_names}
 
-    def save_model(self, filepath: Union[str, Path]) -> None:
+    def save_model(self, filepath: str | Path) -> None:
         """Persist fitted booster to native XGBoost JSON format.
 
         Args:
@@ -550,8 +549,8 @@ class XGBoostDirectionClassifier:
     @classmethod
     def load_model(
         cls,
-        filepath: Union[str, Path],
-        config: Optional[XGBoostConfig] = None,
+        filepath: str | Path,
+        config: XGBoostConfig | None = None,
     ) -> "XGBoostDirectionClassifier":
         """Load persisted model from native XGBoost format.
 
@@ -590,10 +589,10 @@ class DirectionTrainingResult:
     split: ChronologicalSplitResult
     train_metrics: ClassificationMetrics
     holdout_metrics: ClassificationMetrics
-    feature_names: List[str]
-    audit: Dict[str, Any]
+    feature_names: list[str]
+    audit: dict[str, Any]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize training results to dictionary."""
         return {
             "config": self.config.to_dict(),
@@ -607,10 +606,10 @@ class DirectionTrainingResult:
 
 
 def train_baseline_classifier(
-    X_train: Union[pd.DataFrame, np.ndarray],
-    y_train: Union[pd.Series, np.ndarray],
-    config: Optional[XGBoostConfig] = None,
-    feature_names: Optional[Sequence[str]] = None,
+    X_train: pd.DataFrame | np.ndarray,
+    y_train: pd.Series | np.ndarray,
+    config: XGBoostConfig | None = None,
+    feature_names: Sequence[str] | None = None,
 ) -> XGBoostDirectionClassifier:
     """Functional helper to fit baseline direction classifier on training partition.
 
@@ -629,7 +628,7 @@ def train_baseline_classifier(
 
 def run_training_pipeline(
     dataset: FeatureMatrixDataset,
-    config: Optional[XGBoostConfig] = None,
+    config: XGBoostConfig | None = None,
     test_ratio: float = 0.2,
     embargo_sessions: int = 1,
 ) -> DirectionTrainingResult:

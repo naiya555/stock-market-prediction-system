@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -15,7 +15,6 @@ from app.training.regression_phase3 import (
     _ridge_fit_predict,
     build_phase3_features,
 )
-
 
 TARGETS = {
     "close_1": ("close", 1, "price"),
@@ -51,7 +50,7 @@ def _evaluate_fold(
     validation: pd.DataFrame,
     feature_columns: list[str],
     kind: str,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     X_train = train[feature_columns].to_numpy(dtype=float)
     X_test = validation[feature_columns].to_numpy(dtype=float)
     y_train = train["target"].to_numpy(dtype=float)
@@ -81,12 +80,12 @@ def _evaluate_fold(
             np.isfinite(baseline["sma_10"]), baseline["sma_10"], reference
         )
 
-    predictions: Dict[str, np.ndarray] = baseline.copy()
+    predictions: dict[str, np.ndarray] = baseline.copy()
     predictions["ridge"] = _ridge_fit_predict(
         X_train, y_train, X_test, 10.0
     )
     predictions["linear"] = _ridge_fit_predict(X_train, y_train, X_test, 0.0)
-    importance: Dict[str, Dict[str, float]] = {}
+    importance: dict[str, dict[str, float]] = {}
     for model_name in ("xgboost", "lightgbm"):
         try:
             predictions[model_name], importance[model_name] = _fit_booster(
@@ -99,7 +98,7 @@ def _evaluate_fold(
             predictions[model_name] = np.full(len(validation), np.nan)
             importance[model_name] = {}
 
-    metrics: Dict[str, Dict[str, Any]] = {}
+    metrics: dict[str, dict[str, Any]] = {}
     for name, predicted in predictions.items():
         if kind == "return":
             metrics[name] = {
@@ -137,11 +136,11 @@ def _evaluate_fold(
 def evaluate_phase4_target(
     dataset: FeatureMatrixDataset,
     target_name: str,
-    context: Optional[pd.DataFrame] = None,
+    context: pd.DataFrame | None = None,
     n_splits: int = 5,
     min_train_ratio: float = 0.4,
     embargo_sessions: int = 1,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     kind, horizon, target_type = TARGETS[target_name]
     required = list(dataset.feature_names) + [
         "timestamp", "current_close", "sma_10", "close",
@@ -155,7 +154,7 @@ def evaluate_phase4_target(
     targets = _target_frame(combined, kind, horizon)
     combined = combined.join(targets)
     clean = combined.dropna(subset=feature_columns + ["target", "reference", "target_timestamp"]).reset_index(drop=True)
-    results: Dict[str, list[dict[str, Any]]] = {}
+    results: dict[str, list[dict[str, Any]]] = {}
     model_names = [
         "previous_close", "sma_10", "historical_return", "exponential_smoothing",
         "ridge", "linear", "xgboost", "lightgbm",
@@ -179,7 +178,7 @@ def evaluate_phase4_target(
             "regime": evaluated["regime"],
             "metrics": evaluated["metrics"],
             "feature_importance": evaluated["feature_importance"],
-            "coverage": int(len(validation)),
+            "coverage": len(validation),
         }
         for name in model_names:
             results[name].append(fold_data)

@@ -5,20 +5,18 @@ metrics, fold distribution shift diagnostics, collinearity clustering, and explo
 tree feature importance diagnostics strictly computed on training data.
 """
 
-from dataclasses import dataclass, field
 import logging
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from typing import Any
 
-import numpy as np
 import pandas as pd
 
 from app.training.walk_forward import (
-    WalkForwardFoldEvaluation,
     WalkForwardFoldSplit,
     WalkForwardReport,
     validate_feature_matrix_isolation,
 )
-from app.training.xgboost_classifier import ClassificationMetrics
 
 logger = logging.getLogger(__name__)
 
@@ -38,16 +36,16 @@ class FoldErrorAnalysis:
     val_down_count: int
     val_up_ratio: float
     distribution_shift_up: float  # val_up_ratio - train_up_ratio
-    accuracy: Optional[float]
-    majority_accuracy: Optional[float]
-    diff_vs_majority: Optional[float]  # accuracy - majority_accuracy
-    precision_up: Optional[float]
-    recall_up: Optional[float]
-    f1_up: Optional[float]
-    precision_down: Optional[float]
-    recall_down: Optional[float]
-    f1_down: Optional[float]
-    confusion_matrix: Optional[List[List[int]]]
+    accuracy: float | None
+    majority_accuracy: float | None
+    diff_vs_majority: float | None  # accuracy - majority_accuracy
+    precision_up: float | None
+    recall_up: float | None
+    f1_up: float | None
+    precision_down: float | None
+    recall_down: float | None
+    f1_down: float | None
+    confusion_matrix: list[list[int]] | None
     tp: int
     fp: int
     fn: int
@@ -55,11 +53,11 @@ class FoldErrorAnalysis:
     pred_up_count: int
     pred_down_count: int
     is_systematic_direction: bool
-    systematic_direction: Optional[str]  # "ALL_UP", "ALL_DOWN", or None
+    systematic_direction: str | None  # "ALL_UP", "ALL_DOWN", or None
     status: str = "COMPLETED"
-    skip_reason: Optional[str] = None
+    skip_reason: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize fold error analysis to dict."""
         return {
             "fold": self.fold,
@@ -92,7 +90,7 @@ class FoldErrorAnalysis:
         }
 
 
-def analyze_walk_forward_errors(report: WalkForwardReport) -> List[FoldErrorAnalysis]:
+def analyze_walk_forward_errors(report: WalkForwardReport) -> list[FoldErrorAnalysis]:
     """Decompose walk-forward cross-validation results into detailed error diagnostics.
 
     Computes for every fold and strategy:
@@ -110,15 +108,15 @@ def analyze_walk_forward_errors(report: WalkForwardReport) -> List[FoldErrorAnal
         List of FoldErrorAnalysis instances.
     """
     # Map fold index to fold split
-    split_by_fold: Dict[int, WalkForwardFoldSplit] = {f.fold: f for f in report.folds}
+    split_by_fold: dict[int, WalkForwardFoldSplit] = {f.fold: f for f in report.folds}
 
     # Find majority class baseline accuracy per fold
-    majority_acc_by_fold: Dict[int, Optional[float]] = {}
+    majority_acc_by_fold: dict[int, float | None] = {}
     for ev in report.fold_evaluations:
         if "Majority Class" in ev.strategy_name and ev.status == "COMPLETED" and ev.metrics:
             majority_acc_by_fold[ev.fold] = ev.metrics.accuracy
 
-    results: List[FoldErrorAnalysis] = []
+    results: list[FoldErrorAnalysis] = []
     for ev in report.fold_evaluations:
         split = split_by_fold.get(ev.fold)
         if split is None:
@@ -183,7 +181,7 @@ def analyze_walk_forward_errors(report: WalkForwardReport) -> List[FoldErrorAnal
         # Directional prediction bias detection
         total_pred = ev.pred_up_count + ev.pred_down_count
         is_systematic = (ev.pred_up_count == 0 or ev.pred_down_count == 0) and total_pred > 0
-        systematic_dir: Optional[str] = None
+        systematic_dir: str | None = None
         if is_systematic:
             systematic_dir = "ALL_UP" if ev.pred_down_count == 0 else "ALL_DOWN"
 
@@ -260,19 +258,19 @@ class FeatureUsefulnessAudit:
 
     n_samples: int
     n_features: int
-    feature_metrics: Dict[str, FeatureQualityMetric]
-    constant_features: List[str]
-    missing_features: List[str]
-    high_correlation_pairs: List[HighCorrelationPair]
+    feature_metrics: dict[str, FeatureQualityMetric]
+    constant_features: list[str]
+    missing_features: list[str]
+    high_correlation_pairs: list[HighCorrelationPair]
     correlation_threshold: float
-    xgboost_importances: Optional[Dict[str, float]] = None
-    lightgbm_importances: Optional[Dict[str, float]] = None
-    top_xgboost_features: List[Tuple[str, float]] = field(default_factory=list)
-    top_lightgbm_features: List[Tuple[str, float]] = field(default_factory=list)
-    zero_importance_xgboost: List[str] = field(default_factory=list)
-    zero_importance_lightgbm: List[str] = field(default_factory=list)
+    xgboost_importances: dict[str, float] | None = None
+    lightgbm_importances: dict[str, float] | None = None
+    top_xgboost_features: list[tuple[str, float]] = field(default_factory=list)
+    top_lightgbm_features: list[tuple[str, float]] = field(default_factory=list)
+    zero_importance_xgboost: list[str] = field(default_factory=list)
+    zero_importance_lightgbm: list[str] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize audit results."""
         return {
             "n_samples": self.n_samples,
@@ -290,8 +288,8 @@ class FeatureUsefulnessAudit:
 
 def audit_feature_usefulness(
     X_train: pd.DataFrame,
-    xgboost_model: Optional[Any] = None,
-    lightgbm_model: Optional[Any] = None,
+    xgboost_model: Any | None = None,
+    lightgbm_model: Any | None = None,
     correlation_threshold: float = 0.90,
 ) -> FeatureUsefulnessAudit:
     """Audit feature matrix quality, collinearity, and tree model importance.
@@ -324,9 +322,9 @@ def audit_feature_usefulness(
     validate_feature_matrix_isolation(X_train)
 
     n_samples, n_features = X_train.shape
-    feature_metrics: Dict[str, FeatureQualityMetric] = {}
-    constant_features: List[str] = []
-    missing_features: List[str] = []
+    feature_metrics: dict[str, FeatureQualityMetric] = {}
+    constant_features: list[str] = []
+    missing_features: list[str] = []
 
     for col in X_train.columns:
         s = X_train[col]
@@ -360,7 +358,7 @@ def audit_feature_usefulness(
 
     # Collinearity Analysis via Pearson Correlation Matrix
     corr_df = X_train.corr(method="pearson").fillna(0.0)
-    high_corr_pairs: List[HighCorrelationPair] = []
+    high_corr_pairs: list[HighCorrelationPair] = []
     cols = list(X_train.columns)
     for i in range(len(cols)):
         for j in range(i + 1, len(cols)):
@@ -379,9 +377,9 @@ def audit_feature_usefulness(
     high_corr_pairs.sort(key=lambda p: abs(p.correlation), reverse=True)
 
     # XGBoost Importance Extraction
-    xgb_imp: Optional[Dict[str, float]] = None
-    top_xgb: List[Tuple[str, float]] = []
-    zero_xgb: List[str] = []
+    xgb_imp: dict[str, float] | None = None
+    top_xgb: list[tuple[str, float]] = []
+    zero_xgb: list[str] = []
     if xgboost_model is not None and getattr(xgboost_model, "is_fitted", False):
         try:
             raw_imp = xgboost_model.feature_importances_
@@ -393,9 +391,9 @@ def audit_feature_usefulness(
             logger.warning("Failed to extract XGBoost feature importances: %s", exc)
 
     # LightGBM Importance Extraction
-    lgb_imp: Optional[Dict[str, float]] = None
-    top_lgb: List[Tuple[str, float]] = []
-    zero_lgb: List[str] = []
+    lgb_imp: dict[str, float] | None = None
+    top_lgb: list[tuple[str, float]] = []
+    zero_lgb: list[str] = []
     if lightgbm_model is not None and getattr(lightgbm_model, "is_fitted", False):
         try:
             raw_imp = lightgbm_model.feature_importances_
@@ -425,7 +423,7 @@ def audit_feature_usefulness(
 
 def render_fold_error_table(
     analyses: Sequence[FoldErrorAnalysis],
-    strategy_filter: Optional[str] = None,
+    strategy_filter: str | None = None,
 ) -> str:
     """Format per-fold error and class breakdown as a Markdown table."""
     headers = [

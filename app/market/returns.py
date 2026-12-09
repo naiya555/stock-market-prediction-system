@@ -5,11 +5,12 @@ multi-window rolling returns, sample standard deviations, and rolling realized
 volatilities on cleaned historical market data (MarketOHLCV).
 """
 
-from collections import defaultdict
-from dataclasses import asdict, dataclass
-from datetime import datetime
 import math
-from typing import Any, Dict, List, Optional, Sequence
+from collections import defaultdict
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.core.schemas import MarketOHLCV
@@ -24,34 +25,34 @@ class ReturnFeatures:
     symbol: str
     timestamp: datetime
     close: float
-    daily_return: Optional[float]
-    rolling_returns: Dict[int, Optional[float]]
-    rolling_volatilities: Dict[int, Optional[float]]
-    annualized_volatilities: Dict[int, Optional[float]]
+    daily_return: float | None
+    rolling_returns: dict[int, float | None]
+    rolling_volatilities: dict[int, float | None]
+    annualized_volatilities: dict[int, float | None]
 
     @property
-    def rolling_return_3d(self) -> Optional[float]:
+    def rolling_return_3d(self) -> float | None:
         """Convenience property for 3-session rolling return."""
         return self.rolling_returns.get(3)
 
     @property
-    def rolling_return_5d(self) -> Optional[float]:
+    def rolling_return_5d(self) -> float | None:
         """Convenience property for 5-session rolling return."""
         return self.rolling_returns.get(5)
 
     @property
-    def volatility_5d(self) -> Optional[float]:
+    def volatility_5d(self) -> float | None:
         """Convenience property for 5-session raw rolling volatility."""
         return self.rolling_volatilities.get(5)
 
     @property
-    def annualized_volatility_5d(self) -> Optional[float]:
+    def annualized_volatility_5d(self) -> float | None:
         """Convenience property for 5-session annualized rolling volatility."""
         return self.annualized_volatilities.get(5)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert feature record to flat dictionary for tabular and ML pipelines."""
-        out: Dict[str, Any] = {
+        out: dict[str, Any] = {
             "symbol": self.symbol,
             "timestamp": self.timestamp.isoformat(),
             "close": self.close,
@@ -66,7 +67,7 @@ class ReturnFeatures:
         return out
 
 
-def calculate_daily_returns(prices: Sequence[float]) -> List[Optional[float]]:
+def calculate_daily_returns(prices: Sequence[float]) -> list[float | None]:
     """Compute daily simple percentage returns from a chronological price series.
 
     Convention:
@@ -88,7 +89,7 @@ def calculate_daily_returns(prices: Sequence[float]) -> List[Optional[float]]:
     if n == 0:
         return []
 
-    returns: List[Optional[float]] = [None] * n
+    returns: list[float | None] = [None] * n
     for t in range(1, n):
         prev = prices[t - 1]
         curr = prices[t]
@@ -109,7 +110,7 @@ def calculate_daily_returns(prices: Sequence[float]) -> List[Optional[float]]:
 def calculate_rolling_returns(
     prices: Sequence[float],
     window: int,
-) -> List[Optional[float]]:
+) -> list[float | None]:
     """Compute multi-session cumulative simple returns over a rolling window.
 
     Convention:
@@ -135,7 +136,7 @@ def calculate_rolling_returns(
     if n == 0:
         return []
 
-    rolling: List[Optional[float]] = [None] * n
+    rolling: list[float | None] = [None] * n
     for t in range(window, n):
         base = prices[t - window]
         curr = prices[t]
@@ -150,7 +151,7 @@ def calculate_rolling_returns(
 def calculate_standard_deviation(
     values: Sequence[float],
     ddof: int = 1,
-) -> Optional[float]:
+) -> float | None:
     """Compute sample standard deviation for a numeric sequence with explicit ddof.
 
     Formula:
@@ -185,12 +186,12 @@ def calculate_standard_deviation(
 
 
 def calculate_rolling_volatility(
-    daily_returns: Sequence[Optional[float]],
+    daily_returns: Sequence[float | None],
     window: int,
     ddof: int = 1,
     annualized: bool = False,
     trading_days: int = 252,
-) -> List[Optional[float]]:
+) -> list[float | None]:
     """Compute rolling realized volatility from a daily return series.
 
     Convention:
@@ -219,7 +220,7 @@ def calculate_rolling_volatility(
     if n == 0:
         return []
 
-    volatilities: List[Optional[float]] = [None] * n
+    volatilities: list[float | None] = [None] * n
     annual_factor = math.sqrt(trading_days) if annualized else 1.0
 
     for t in range(n):
@@ -249,7 +250,7 @@ def compute_market_returns(
     rolling_return_windows: Sequence[int] = (3, 5),
     volatility_windows: Sequence[int] = (5,),
     trading_days: int = 252,
-) -> List[ReturnFeatures]:
+) -> list[ReturnFeatures]:
     """Compute complete return and volatility feature layer on cleaned market bars.
 
     Guarantees:
@@ -273,11 +274,11 @@ def compute_market_returns(
         return []
 
     # Group by symbol to support multi-symbol sequences without cross-ticker leakage
-    grouped: Dict[str, List[MarketOHLCV]] = defaultdict(list)
+    grouped: dict[str, list[MarketOHLCV]] = defaultdict(list)
     for rec in records:
         grouped[rec.symbol].append(rec)
 
-    all_features: List[ReturnFeatures] = []
+    all_features: list[ReturnFeatures] = []
 
     for sym, sym_records in sorted(grouped.items(), key=lambda x: x[0]):
         # Enforce chronological ascending sort by timestamp
@@ -288,13 +289,13 @@ def compute_market_returns(
         daily_rets = calculate_daily_returns(prices)
 
         # 2. Rolling returns
-        rolling_rets: Dict[int, List[Optional[float]]] = {}
+        rolling_rets: dict[int, list[float | None]] = {}
         for w in rolling_return_windows:
             rolling_rets[w] = calculate_rolling_returns(prices, window=w)
 
         # 3. Rolling volatilities (raw and annualized)
-        rolling_vols: Dict[int, List[Optional[float]]] = {}
-        annual_vols: Dict[int, List[Optional[float]]] = {}
+        rolling_vols: dict[int, list[float | None]] = {}
+        annual_vols: dict[int, list[float | None]] = {}
         sqrt_trading_days = math.sqrt(trading_days)
         for w in volatility_windows:
             raw_vols = calculate_rolling_volatility(

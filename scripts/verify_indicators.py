@@ -8,10 +8,10 @@ Validates:
 5. Regression validation of the original 6-session bounded historical range.
 """
 
-from datetime import datetime, timedelta
 import math
-from pathlib import Path
 import sys
+from datetime import datetime
+from pathlib import Path
 
 # Attempt to configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -25,7 +25,7 @@ project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from app.market.indicators import calculate_true_range, compute_moving_averages
+from app.market.indicators import calculate_true_range
 from app.market.pipeline import run_market_data_pipeline
 from app.market.providers.yfinance_provider import YFinanceProvider
 

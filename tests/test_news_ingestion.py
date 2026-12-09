@@ -1,8 +1,9 @@
 """Unit and regression tests for Day 27: Financial News Ingestion Foundation."""
 
-from datetime import datetime, timedelta, timezone
-import pytest
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
+
+import pytest
 
 from app.core.schemas import ValidationError
 from app.news.cleaner import (
@@ -10,7 +11,7 @@ from app.news.cleaner import (
     filter_news_point_in_time,
 )
 from app.news.providers.base import NewsProviderError
-from app.news.providers.rss_provider import COMPANY_NAME_MAP, RSSNewsProvider
+from app.news.providers.rss_provider import RSSNewsProvider
 from app.news.schemas import NewsArticle
 
 IST = ZoneInfo("Asia/Kolkata")
@@ -88,7 +89,7 @@ class TestNewsArticleSchema:
         assert "ingested_at" in d
 
     def test_missing_and_malformed_fields(self) -> None:
-        now = datetime.now(timezone.utc)
+        now = datetime.now(UTC)
 
         # Empty headline
         with pytest.raises(ValidationError, match="headline cannot be empty"):
@@ -111,8 +112,8 @@ class TestNewsArticleSchema:
             NewsArticle("Headline", "Source", now, now, ("TCS",), url="ftp://not-http")
 
     def test_publication_time_distinct_from_ingestion_time(self) -> None:
-        pub = datetime(2026, 10, 10, 8, 0, tzinfo=timezone.utc)
-        ingest = datetime(2026, 10, 14, 15, 30, tzinfo=timezone.utc)
+        pub = datetime(2026, 10, 10, 8, 0, tzinfo=UTC)
+        ingest = datetime(2026, 10, 14, 15, 30, tzinfo=UTC)
 
         art = NewsArticle("Old news", "Source", pub, ingest, ("INFY",))
         assert art.published_at < art.ingested_at
@@ -181,7 +182,7 @@ class TestRSSNewsProvider:
 
         provider = RSSNewsProvider(fetcher=failing_fetcher)
         # Verify provider error raised on fetch error
-        with pytest.raises(Exception):
+        with pytest.raises(NewsProviderError):
             provider.fetch_news("BHARTIARTL")
 
     def test_company_name_mapping(self) -> None:

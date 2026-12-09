@@ -9,10 +9,10 @@ from app.events.providers.rbi_provider import RBIEventProvider
 from app.events.providers.sebi_provider import SEBIEventProvider
 
 __all__ = [
+    "SUPPORTED_EXTERNAL_SERIES",
     "BaseEventProvider",
     "EventProviderError",
     "ExternalMarketProvider",
     "RBIEventProvider",
     "SEBIEventProvider",
-    "SUPPORTED_EXTERNAL_SERIES",
 ]

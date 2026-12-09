@@ -6,21 +6,19 @@ Moving Average Convergence Divergence (MACD), and Bollinger Bands on cleaned
 historical market data (MarketOHLCV).
 """
 
+import math
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-import math
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any
 
 import pandas as pd
 
 from app.core.logging_config import get_logger
 from app.core.schemas import MarketOHLCV
 from app.market.candlestick import (
-    CandlestickFeatures,
     calculate_candlestick_features,
-    calculate_single_candlestick,
-    compute_candlestick_features,
 )
 
 logger = get_logger(__name__)
@@ -35,9 +33,9 @@ class MACDSeries:
         macd_line, signal_line, histogram = calculate_macd(prices)
     """
 
-    macd: List[Optional[float]]
-    signal: List[Optional[float]]
-    histogram: List[Optional[float]]
+    macd: list[float | None]
+    signal: list[float | None]
+    histogram: list[float | None]
 
     def __iter__(self):
         """Allow unpacking as (macd, signal, histogram)."""
@@ -57,11 +55,11 @@ class BollingerBandsSeries:
         middle, upper, lower, bandwidth, percent_b = calculate_bollinger_bands(prices)
     """
 
-    middle: List[Optional[float]]
-    upper: List[Optional[float]]
-    lower: List[Optional[float]]
-    bandwidth: List[Optional[float]]
-    percent_b: List[Optional[float]]
+    middle: list[float | None]
+    upper: list[float | None]
+    lower: list[float | None]
+    bandwidth: list[float | None]
+    percent_b: list[float | None]
 
     def __iter__(self):
         """Allow unpacking as (middle, upper, lower, bandwidth, percent_b)."""
@@ -72,7 +70,7 @@ class BollingerBandsSeries:
         return len(self.middle)
 
     @property
-    def band_width(self) -> List[Optional[float]]:
+    def band_width(self) -> list[float | None]:
         """Convenience alias for bandwidth."""
         return self.bandwidth
 
@@ -89,114 +87,114 @@ class MovingAverageFeatures:
     symbol: str
     timestamp: datetime
     close: float
-    smas: Dict[int, Optional[float]]
-    emas: Dict[int, Optional[float]]
-    rsi: Dict[int, Optional[float]] = field(default_factory=dict)
-    macd: Optional[float] = None
-    macd_signal: Optional[float] = None
-    macd_histogram: Optional[float] = None
-    bb_middle: Optional[float] = None
-    bb_upper: Optional[float] = None
-    bb_lower: Optional[float] = None
-    bb_bandwidth: Optional[float] = None
-    bb_percent_b: Optional[float] = None
-    atr: Dict[int, Optional[float]] = field(default_factory=dict)
-    roc: Dict[int, Optional[float]] = field(default_factory=dict)
-    candle_body: Optional[float] = None
-    candle_body_abs: Optional[float] = None
-    candle_range: Optional[float] = None
-    candle_upper_wick: Optional[float] = None
-    candle_lower_wick: Optional[float] = None
-    candle_body_ratio: Optional[float] = None
-    candle_upper_wick_ratio: Optional[float] = None
-    candle_lower_wick_ratio: Optional[float] = None
-    candle_close_location: Optional[float] = None
-    candle_body_return_pct: Optional[float] = None
-    candle_direction: Optional[str] = None
+    smas: dict[int, float | None]
+    emas: dict[int, float | None]
+    rsi: dict[int, float | None] = field(default_factory=dict)
+    macd: float | None = None
+    macd_signal: float | None = None
+    macd_histogram: float | None = None
+    bb_middle: float | None = None
+    bb_upper: float | None = None
+    bb_lower: float | None = None
+    bb_bandwidth: float | None = None
+    bb_percent_b: float | None = None
+    atr: dict[int, float | None] = field(default_factory=dict)
+    roc: dict[int, float | None] = field(default_factory=dict)
+    candle_body: float | None = None
+    candle_body_abs: float | None = None
+    candle_range: float | None = None
+    candle_upper_wick: float | None = None
+    candle_lower_wick: float | None = None
+    candle_body_ratio: float | None = None
+    candle_upper_wick_ratio: float | None = None
+    candle_lower_wick_ratio: float | None = None
+    candle_close_location: float | None = None
+    candle_body_return_pct: float | None = None
+    candle_direction: str | None = None
 
     @property
-    def sma_5(self) -> Optional[float]:
+    def sma_5(self) -> float | None:
         """Convenience property for 5-session Simple Moving Average."""
         return self.smas.get(5)
 
     @property
-    def sma_10(self) -> Optional[float]:
+    def sma_10(self) -> float | None:
         """Convenience property for 10-session Simple Moving Average."""
         return self.smas.get(10)
 
     @property
-    def ema_5(self) -> Optional[float]:
+    def ema_5(self) -> float | None:
         """Convenience property for 5-session Exponential Moving Average."""
         return self.emas.get(5)
 
     @property
-    def ema_10(self) -> Optional[float]:
+    def ema_10(self) -> float | None:
         """Convenience property for 10-session Exponential Moving Average."""
         return self.emas.get(10)
 
     @property
-    def rsi_14(self) -> Optional[float]:
+    def rsi_14(self) -> float | None:
         """Convenience property for standard 14-session Relative Strength Index."""
         return self.rsi.get(14)
 
     @property
-    def macd_line(self) -> Optional[float]:
+    def macd_line(self) -> float | None:
         """Convenience property for MACD line."""
         return self.macd
 
     @property
-    def signal_line(self) -> Optional[float]:
+    def signal_line(self) -> float | None:
         """Convenience property for MACD signal line."""
         return self.macd_signal
 
     @property
-    def histogram(self) -> Optional[float]:
+    def histogram(self) -> float | None:
         """Convenience property for MACD histogram."""
         return self.macd_histogram
 
     @property
-    def bollinger_middle(self) -> Optional[float]:
+    def bollinger_middle(self) -> float | None:
         """Convenience property for Bollinger middle band."""
         return self.bb_middle
 
     @property
-    def bollinger_upper(self) -> Optional[float]:
+    def bollinger_upper(self) -> float | None:
         """Convenience property for Bollinger upper band."""
         return self.bb_upper
 
     @property
-    def bollinger_lower(self) -> Optional[float]:
+    def bollinger_lower(self) -> float | None:
         """Convenience property for Bollinger lower band."""
         return self.bb_lower
 
     @property
-    def bollinger_bandwidth(self) -> Optional[float]:
+    def bollinger_bandwidth(self) -> float | None:
         """Convenience property for Bollinger Band Width."""
         return self.bb_bandwidth
 
     @property
-    def bollinger_band_width(self) -> Optional[float]:
+    def bollinger_band_width(self) -> float | None:
         """Convenience alias for Bollinger Band Width."""
         return self.bb_bandwidth
 
     @property
-    def bollinger_percent_b(self) -> Optional[float]:
+    def bollinger_percent_b(self) -> float | None:
         """Convenience property for Bollinger %B."""
         return self.bb_percent_b
 
     @property
-    def atr_14(self) -> Optional[float]:
+    def atr_14(self) -> float | None:
         """Convenience property for standard 14-session Average True Range."""
         return self.atr.get(14)
 
     @property
-    def roc_10(self) -> Optional[float]:
+    def roc_10(self) -> float | None:
         """Convenience property for standard 10-session Rate of Change."""
         return self.roc.get(10)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert features to a flat dictionary for tabular analysis and ML datasets."""
-        out: Dict[str, Any] = {
+        out: dict[str, Any] = {
             "symbol": self.symbol,
             "timestamp": self.timestamp.isoformat(),
             "close": self.close,
@@ -241,7 +239,7 @@ class MovingAverageFeatures:
 def calculate_sma(
     prices: Sequence[float],
     window: int,
-) -> List[Optional[float]]:
+) -> list[float | None]:
     """Compute Simple Moving Average over a sliding chronological window.
 
     Mathematical Definition:
@@ -268,7 +266,7 @@ def calculate_sma(
         return []
 
     # Check for invalid prices and convert to pandas Series
-    clean_vals: List[float] = []
+    clean_vals: list[float] = []
     has_invalid = False
     for p in prices:
         if p is None or math.isnan(p) or p <= 0.0:
@@ -287,12 +285,12 @@ def calculate_sma(
 
 
 def calculate_ema(
-    prices: Sequence[Optional[float]],
+    prices: Sequence[float | None],
     window: int,
-    min_periods: Optional[int] = None,
+    min_periods: int | None = None,
     adjust: bool = False,
     allow_negative: bool = False,
-) -> List[Optional[float]]:
+) -> list[float | None]:
     """Compute Exponential Moving Average over a sliding chronological window.
 
     Mathematical Definition:
@@ -328,7 +326,7 @@ def calculate_ema(
     if req_periods < 1:
         raise ValueError(f"EMA min_periods must be >= 1, got {req_periods}")
 
-    clean_vals: List[float] = []
+    clean_vals: list[float] = []
     has_invalid = False
     for p in prices:
         if p is None or math.isnan(p) or (not allow_negative and p <= 0.0):
@@ -349,7 +347,7 @@ def calculate_ema(
 def calculate_rsi(
     prices: Sequence[float],
     period: int = 14,
-) -> List[Optional[float]]:
+) -> list[float | None]:
     """Compute Relative Strength Index (RSI) using Wilder's smoothing method.
 
     RSI measures the speed and change of price movements on a scale from 0 to 100.
@@ -400,16 +398,16 @@ def calculate_rsi(
     if n <= period:
         return [None] * n
 
-    out: List[Optional[float]] = [None] * n
+    out: list[float | None] = [None] * n
 
-    valid_prices: List[Optional[float]] = []
+    valid_prices: list[float | None] = []
     for p in prices:
         if p is None or math.isnan(p) or p <= 0.0:
             valid_prices.append(None)
         else:
             valid_prices.append(float(p))
 
-    changes: List[Optional[float]] = []
+    changes: list[float | None] = []
     for i in range(1, n):
         p_prev = valid_prices[i - 1]
         p_curr = valid_prices[i]
@@ -425,8 +423,8 @@ def calculate_rsi(
         val = 100.0 * (ag / denom)
         return min(100.0, max(0.0, val))
 
-    running_avg_gain: Optional[float] = None
-    running_avg_loss: Optional[float] = None
+    running_avg_gain: float | None = None
+    running_avg_loss: float | None = None
 
     if all(c is not None for c in changes[:period]):
         gains = [max(c, 0.0) for c in changes[:period]]  # type: ignore
@@ -526,7 +524,7 @@ def calculate_macd(
     fast_ema = calculate_ema(prices, window=fast_period, min_periods=fast_period, adjust=False)
     slow_ema = calculate_ema(prices, window=slow_period, min_periods=slow_period, adjust=False)
 
-    macd_vals: List[Optional[float]] = []
+    macd_vals: list[float | None] = []
     for f, s in zip(fast_ema, slow_ema):
         if f is not None and s is not None:
             macd_vals.append(f - s)
@@ -541,7 +539,7 @@ def calculate_macd(
         allow_negative=True,
     )
 
-    hist_vals: List[Optional[float]] = []
+    hist_vals: list[float | None] = []
     for m, sig in zip(macd_vals, signal_vals):
         if m is not None and sig is not None:
             hist_vals.append(m - sig)
@@ -555,7 +553,7 @@ def calculate_bollinger_bands(
     prices: Sequence[float],
     window: int = 20,
     multiplier: float = 2.0,
-    num_std: Optional[float] = None,
+    num_std: float | None = None,
     ddof: int = 0,
 ) -> BollingerBandsSeries:
     """Compute Bollinger Bands technical indicator over a sliding chronological window.
@@ -622,7 +620,7 @@ def calculate_bollinger_bands(
     if n == 0:
         return BollingerBandsSeries(middle=[], upper=[], lower=[], bandwidth=[], percent_b=[])
 
-    clean_vals: List[float] = []
+    clean_vals: list[float] = []
     has_invalid = False
     for p in prices:
         if p is None or math.isnan(p) or p <= 0.0:
@@ -639,11 +637,11 @@ def calculate_bollinger_bands(
     mean_series = rolling.mean()
     std_series = rolling.std(ddof=ddof)
 
-    middle_list: List[Optional[float]] = []
-    upper_list: List[Optional[float]] = []
-    lower_list: List[Optional[float]] = []
-    bw_list: List[Optional[float]] = []
-    pct_b_list: List[Optional[float]] = []
+    middle_list: list[float | None] = []
+    upper_list: list[float | None] = []
+    lower_list: list[float | None] = []
+    bw_list: list[float | None] = []
+    pct_b_list: list[float | None] = []
 
     for i in range(n):
         m = mean_series.iloc[i]
@@ -690,9 +688,9 @@ def calculate_bollinger_bands(
 
 def calculate_true_range(
     high: Any,
-    low: Optional[Sequence[float]] = None,
-    close: Optional[Sequence[float]] = None,
-) -> List[Optional[float]]:
+    low: Sequence[float] | None = None,
+    close: Sequence[float] | None = None,
+) -> list[float | None]:
     """Compute True Range (TR) across chronological price sessions.
 
     Mathematical Definition:
@@ -731,7 +729,7 @@ def calculate_true_range(
     if n == 0:
         return []
 
-    tr_list: List[Optional[float]] = []
+    tr_list: list[float | None] = []
     for t in range(n):
         h = h_vals[t]
         l = l_vals[t]
@@ -777,10 +775,10 @@ def calculate_true_range(
 
 def calculate_atr(
     high: Any,
-    low: Optional[Sequence[float]] = None,
-    close: Optional[Sequence[float]] = None,
+    low: Sequence[float] | None = None,
+    close: Sequence[float] | None = None,
     period: int = 14,
-) -> List[Optional[float]]:
+) -> list[float | None]:
     """Compute Average True Range (ATR) using Wilder's smoothing method.
 
     Mathematical Definition:
@@ -809,8 +807,8 @@ def calculate_atr(
     if n == 0:
         return []
 
-    atr_list: List[Optional[float]] = []
-    prev_atr: Optional[float] = None
+    atr_list: list[float | None] = []
+    prev_atr: float | None = None
 
     for t in range(n):
         if t < period - 1:
@@ -841,8 +839,8 @@ def calculate_atr(
 def calculate_roc(
     prices: Any,
     period: int = 10,
-    lookback: Optional[int] = None,
-) -> List[Optional[float]]:
+    lookback: int | None = None,
+) -> list[float | None]:
     """Compute Price Rate of Change (ROC) over a sliding chronological lookback.
 
     Mathematical Definition:
@@ -865,7 +863,7 @@ def calculate_roc(
     if period < 1:
         raise ValueError(f"period must be >= 1, got {period}")
 
-    p_vals: List[Any]
+    p_vals: list[Any]
     if len(prices) > 0 and hasattr(prices[0], "close"):
         p_vals = [r.close for r in prices]
     else:
@@ -875,7 +873,7 @@ def calculate_roc(
     if n == 0:
         return []
 
-    roc_list: List[Optional[float]] = []
+    roc_list: list[float | None] = []
     for t in range(n):
         if t < period:
             roc_list.append(None)
@@ -909,18 +907,18 @@ def compute_moving_averages(
     records: Sequence[MarketOHLCV],
     sma_windows: Sequence[int] = (5, 10),
     ema_windows: Sequence[int] = (5, 10),
-    min_periods_ema: Optional[int] = None,
+    min_periods_ema: int | None = None,
     adjust_ema: bool = False,
     rsi_periods: Sequence[int] = (14,),
-    macd_fast: Optional[int] = 12,
-    macd_slow: Optional[int] = 26,
-    macd_signal: Optional[int] = 9,
-    bb_window: Optional[int] = 20,
-    bb_multiplier: Optional[float] = 2.0,
+    macd_fast: int | None = 12,
+    macd_slow: int | None = 26,
+    macd_signal: int | None = 9,
+    bb_window: int | None = 20,
+    bb_multiplier: float | None = 2.0,
     bb_ddof: int = 0,
     atr_periods: Sequence[int] = (14,),
     roc_periods: Sequence[int] = (10,),
-) -> List[MovingAverageFeatures]:
+) -> list[MovingAverageFeatures]:
     """Compute moving average, momentum, and volatility indicators across canonical MarketOHLCV records.
 
     Guarantees:
@@ -953,11 +951,11 @@ def compute_moving_averages(
         return []
 
     # Group records by symbol for isolated per-ticker calculations
-    grouped: Dict[str, List[MarketOHLCV]] = defaultdict(list)
+    grouped: dict[str, list[MarketOHLCV]] = defaultdict(list)
     for rec in records:
         grouped[rec.symbol].append(rec)
 
-    all_features: List[MovingAverageFeatures] = []
+    all_features: list[MovingAverageFeatures] = []
 
     for sym, sym_records in sorted(grouped.items(), key=lambda x: x[0]):
         sorted_bars = sorted(sym_records, key=lambda b: b.timestamp)
@@ -966,12 +964,12 @@ def compute_moving_averages(
         lows = [b.low for b in sorted_bars]
 
         # Compute SMAs
-        sma_results: Dict[int, List[Optional[float]]] = {}
+        sma_results: dict[int, list[float | None]] = {}
         for w in sma_windows:
             sma_results[w] = calculate_sma(prices, window=w)
 
         # Compute EMAs
-        ema_results: Dict[int, List[Optional[float]]] = {}
+        ema_results: dict[int, list[float | None]] = {}
         for w in ema_windows:
             req_min = min_periods_ema if min_periods_ema is not None else w
             ema_results[w] = calculate_ema(
@@ -982,7 +980,7 @@ def compute_moving_averages(
             )
 
         # Compute RSIs
-        rsi_results: Dict[int, List[Optional[float]]] = {}
+        rsi_results: dict[int, list[float | None]] = {}
         for p in rsi_periods:
             rsi_results[p] = calculate_rsi(prices, period=p)
 
@@ -1019,12 +1017,12 @@ def compute_moving_averages(
             )
 
         # Compute ATRs
-        atr_results: Dict[int, List[Optional[float]]] = {}
+        atr_results: dict[int, list[float | None]] = {}
         for p in atr_periods:
             atr_results[p] = calculate_atr(highs, lows, prices, period=p)
 
         # Compute ROCs
-        roc_results: Dict[int, List[Optional[float]]] = {}
+        roc_results: dict[int, list[float | None]] = {}
         for p in roc_periods:
             roc_results[p] = calculate_roc(prices, period=p)
 

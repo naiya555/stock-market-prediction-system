@@ -11,10 +11,10 @@ Demonstrates:
    - Clearly distinguishes offline deterministic test doubles from heavy neural network weights.
 """
 
-from datetime import datetime, timedelta, timezone
 import json
-from pathlib import Path
 import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 # Configure UTF-8 encoding on Windows if supported
@@ -30,12 +30,10 @@ if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
 from app.core.logging_config import setup_logging
-from app.news.cleaner import deduplicate_news, filter_news_point_in_time
+from app.news.cleaner import filter_news_point_in_time
 from app.news.providers.rss_provider import RSSNewsProvider
 from app.news.sentiment import (
     DEFAULT_FINBERT_MODEL,
-    ArticleSentimentResult,
-    FinBERTBackend,
     FinBERTSentimentScorer,
     MockSentimentBackend,
     prepare_article_text,
@@ -84,7 +82,7 @@ def verify_day28() -> int:
     except Exception as exc:
         print(f"  [WARNING] Live feed unreachable ({exc}); using deterministic mock articles")
         from app.news.schemas import NewsArticle
-        now = datetime.now(timezone.utc).astimezone(IST)
+        now = datetime.now(UTC).astimezone(IST)
         articles = [
             NewsArticle(
                 headline="Bharti Airtel reports 18% growth in quarterly profit",
@@ -159,7 +157,7 @@ def verify_day28() -> int:
 
     # 5. Point-in-Time Temporal Filtering Integration
     print("\n--- 5. Point-in-Time Temporal Isolation Integration ---")
-    cutoff = datetime.now(timezone.utc).astimezone(IST) - timedelta(hours=3)
+    cutoff = datetime.now(UTC).astimezone(IST) - timedelta(hours=3)
     eligible_articles = filter_news_point_in_time(articles, as_of_time=cutoff)
     eligible_scored = scorer.score_articles(eligible_articles)
     print(f"  Decision Cutoff Timestamp:  {cutoff.strftime('%Y-%m-%d %H:%M %Z')}")

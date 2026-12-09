@@ -7,7 +7,7 @@ canonical MarketOHLCV records from app.core.schemas.
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING
 
 from app.core.schemas import MarketOHLCV
 
@@ -27,7 +27,6 @@ class BaseMarketDataProvider(ABC):
     @abstractmethod
     def name(self) -> str:
         """Return the unique provider identifier (e.g., 'yfinance', 'nse_bhavcopy')."""
-        pass
 
     @abstractmethod
     def fetch_historical_ohlcv(
@@ -36,7 +35,7 @@ class BaseMarketDataProvider(ABC):
         start_date: datetime,
         end_date: datetime,
         interval: str = "1d",
-    ) -> List[MarketOHLCV]:
+    ) -> list[MarketOHLCV]:
         """Fetch historical OHLCV data for a given symbol within a date range.
 
         Args:
@@ -52,7 +51,6 @@ class BaseMarketDataProvider(ABC):
             ValidationError: If returned data violates canonical schema bounds.
             Exception: If provider communication or parsing fails.
         """
-        pass
 
     def fetch_quote(self, symbol: str) -> "LiveQuote":
         """Fetch latest / near-real-time quote for a given symbol.

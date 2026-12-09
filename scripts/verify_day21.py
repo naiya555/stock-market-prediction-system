@@ -21,10 +21,9 @@ Validates:
    - Zero bare assert statements.
 """
 
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
-import sys
-from typing import Dict, List, Optional
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):

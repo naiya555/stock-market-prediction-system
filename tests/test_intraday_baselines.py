@@ -17,20 +17,18 @@ Tests:
 14. Complete reproducibility of walk-forward baseline audits across repeated runs.
 """
 
-from datetime import date, datetime, timedelta
 import math
+from datetime import date, datetime, timedelta
+
 import pytest
 
 from app.core.schemas import ValidationError
 from app.market.intraday import (
     ConstantProbabilityBaseline,
-    IntradayBaselinePrediction,
     IntradayCandle,
     IntradayDatasetObservation,
-    IntradayEvaluationMetrics,
     IntradayInterval,
     IntradaySplit,
-    IntradayTargetStatus,
     MajorityClassBaseline,
     PersistenceBaseline,
     TrainingPriorBaseline,
@@ -174,7 +172,7 @@ def test_persistence_baseline():
     baseline.fit(dataset[:5])
 
     # Observation 0 is session open -> return_1bar is None -> fallback to training prior
-    pred_bin_0, pred_prob_0 = baseline.predict(dataset[0])
+    _pred_bin_0, pred_prob_0 = baseline.predict(dataset[0])
     assert dataset[0].features.return_1bar is None
     # Training prior for first 5 bars
     expected_prior = sum(1 for o in dataset[:5] if o.has_target and o.target_binary == 1) / 5

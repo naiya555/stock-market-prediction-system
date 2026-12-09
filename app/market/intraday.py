@@ -18,20 +18,19 @@ Guarantees:
    prior to training and validating an intraday model.
 """
 
+import math
 from abc import ABC, abstractmethod
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, timedelta
 from enum import Enum
-import math
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple, Union
-from zoneinfo import ZoneInfo
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.core.schemas import ValidationError
 from app.market.session import (
     IST,
-    MarketSessionState,
     REGULAR_MARKET_CLOSE,
     REGULAR_MARKET_OPEN,
     get_market_session,
@@ -103,7 +102,7 @@ class IntradayCandle:
     high: float
     low: float
     close: float
-    volume: Optional[int] = None
+    volume: int | None = None
     volume_reported: bool = True
     source: str = ""
 
@@ -178,7 +177,7 @@ class IntradayCandle:
         bar_time = self.timestamp.time()
         return REGULAR_MARKET_OPEN <= bar_time < REGULAR_MARKET_CLOSE
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize candle to dictionary with ISO formatted timestamps."""
         data = asdict(self)
         data["timestamp"] = self.timestamp.isoformat()
@@ -200,10 +199,10 @@ class IntradayQualitySummary:
     invalid_records_count: int
     out_of_session_count: int
     missing_candle_gaps_count: int
-    rejection_reasons: List[str]
-    gap_intervals: List[Tuple[str, str]]
+    rejection_reasons: list[str]
+    gap_intervals: list[tuple[str, str]]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert summary to dictionary representation."""
         return asdict(self)
 
@@ -212,11 +211,11 @@ class IntradayQualitySummary:
 class IntradayCleaningResult:
     """Container holding cleaned IntradayCandle records and the associated audit summary."""
 
-    candles: List[IntradayCandle]
+    candles: list[IntradayCandle]
     summary: IntradayQualitySummary
 
 
-def _field_isclose(a: Optional[float], b: Optional[float], abs_tol: float = 1e-5) -> bool:
+def _field_isclose(a: float | None, b: float | None, abs_tol: float = 1e-5) -> bool:
     """Compare two float values for near-equality, treating None == None as True."""
     if a is None and b is None:
         return True
@@ -226,8 +225,8 @@ def _field_isclose(a: Optional[float], b: Optional[float], abs_tol: float = 1e-5
 
 
 def clean_intraday_candles(
-    records: Sequence[Union[IntradayCandle, Dict[str, Any]]],
-    expected_interval: Optional[IntradayInterval] = None,
+    records: Sequence[IntradayCandle | dict[str, Any]],
+    expected_interval: IntradayInterval | None = None,
     allow_out_of_session: bool = False,
 ) -> IntradayCleaningResult:
     """Clean, validate, and audit intraday candlestick data.
@@ -252,8 +251,8 @@ def clean_intraday_candles(
     input_count = len(records)
     invalid_records_count = 0
     out_of_session_count = 0
-    rejection_reasons: List[str] = []
-    valid_candidates: List[IntradayCandle] = []
+    rejection_reasons: list[str] = []
+    valid_candidates: list[IntradayCandle] = []
 
     for idx, item in enumerate(records):
         try:
@@ -318,13 +317,13 @@ def clean_intraday_candles(
             rejection_reasons.append(msg)
 
     # Group valid candles by (symbol, timestamp, interval) to detect duplicates
-    grouped: Dict[Tuple[str, datetime, IntradayInterval], List[IntradayCandle]] = defaultdict(list)
+    grouped: dict[tuple[str, datetime, IntradayInterval], list[IntradayCandle]] = defaultdict(list)
     for c in valid_candidates:
         grouped[(c.symbol, c.timestamp, c.interval)].append(c)
 
     identical_duplicates_count = 0
     conflicting_duplicates_count = 0
-    deduped: List[IntradayCandle] = []
+    deduped: list[IntradayCandle] = []
 
     for (sym, ts, inter), group in grouped.items():
         if len(group) == 1:
@@ -351,7 +350,7 @@ def clean_intraday_candles(
     sorted_candles = sorted(deduped, key=lambda c: (c.symbol, c.timestamp))
 
     # Gap detection audit (ponytail: O(n) sequential scan of session bars for gap detection is optimal for single-day 75-375 bars; for multi-month tick data, upgrade to vectorized indexer)
-    gap_intervals: List[Tuple[str, str]] = []
+    gap_intervals: list[tuple[str, str]] = []
     if len(sorted_candles) > 1:
         for i in range(len(sorted_candles) - 1):
             curr_c = sorted_candles[i]
@@ -398,7 +397,6 @@ class BaseIntradayDataProvider(ABC):
     @abstractmethod
     def name(self) -> str:
         """Return provider identifier."""
-        pass
 
     @property
     def declared_delay(self) -> str:
@@ -411,9 +409,8 @@ class BaseIntradayDataProvider(ABC):
         symbol: str,
         session_date: date,
         interval: IntradayInterval = IntradayInterval.M5,
-    ) -> List[IntradayCandle]:
+    ) -> list[IntradayCandle]:
         """Fetch raw intraday candles for a given symbol and trading date."""
-        pass
 
 
 class SyntheticTestIntradayProvider(BaseIntradayDataProvider):
@@ -421,7 +418,7 @@ class SyntheticTestIntradayProvider(BaseIntradayDataProvider):
 
     def __init__(self, name: str = "synthetic_fixture") -> None:
         self._name = name
-        self._registry: Dict[Tuple[str, date, IntradayInterval], List[IntradayCandle]] = {}
+        self._registry: dict[tuple[str, date, IntradayInterval], list[IntradayCandle]] = {}
 
     @property
     def name(self) -> str:
@@ -436,7 +433,7 @@ class SyntheticTestIntradayProvider(BaseIntradayDataProvider):
         symbol: str,
         session_date: date,
         interval: IntradayInterval,
-        candles: List[IntradayCandle],
+        candles: list[IntradayCandle],
     ) -> None:
         """Store test candles in the synthetic registry."""
         self._registry[(symbol.upper(), session_date, interval)] = list(candles)
@@ -446,7 +443,7 @@ class SyntheticTestIntradayProvider(BaseIntradayDataProvider):
         symbol: str,
         session_date: date,
         interval: IntradayInterval = IntradayInterval.M5,
-    ) -> List[IntradayCandle]:
+    ) -> list[IntradayCandle]:
         """Retrieve registered test candles, or return empty list."""
         key = (symbol.upper(), session_date, interval)
         return list(self._registry.get(key, []))
@@ -464,7 +461,7 @@ class IntradayEngine:
     def __init__(
         self,
         provider: BaseIntradayDataProvider,
-        supported_symbols: Optional[Set[str]] = None,
+        supported_symbols: set[str] | None = None,
     ) -> None:
         self.provider = provider
         self.supported_symbols = (
@@ -479,7 +476,7 @@ class IntradayEngine:
         session_date: date,
         interval: IntradayInterval = IntradayInterval.M5,
         allow_out_of_session: bool = False,
-    ) -> Tuple[List[IntradayCandle], IntradayQualitySummary]:
+    ) -> tuple[list[IntradayCandle], IntradayQualitySummary]:
         """Fetch and clean intraday candles for a session.
 
         Raises:
@@ -489,7 +486,7 @@ class IntradayEngine:
         if clean_symbol not in self.supported_symbols:
             raise ValidationError(
                 f"Instrument '{clean_symbol}' is not supported for intraday processing. "
-                f"Supported: {sorted(list(self.supported_symbols))}"
+                f"Supported: {sorted(self.supported_symbols)}"
             )
 
         # Check market session calendar for this date
@@ -514,7 +511,7 @@ class IntradayEngine:
 
         return result.candles, result.summary
 
-    def verify_forecast_readiness(self, symbol: str) -> Dict[str, Any]:
+    def verify_forecast_readiness(self, symbol: str) -> dict[str, Any]:
         """Verify whether an intraday predictive model is trained and available.
 
         Prevents running daily models on intraday bars or fabricating forecasts.
@@ -541,7 +538,7 @@ class IntradayEngine:
         self,
         candles: Sequence[IntradayCandle],
         opening_range_minutes: int = 15,
-    ) -> List["IntradayFeatureRecord"]:
+    ) -> list["IntradayFeatureRecord"]:
         """Compute point-in-time intraday features with zero lookahead leakage."""
         return compute_intraday_features(candles=candles, opening_range_minutes=opening_range_minutes)
 
@@ -572,17 +569,17 @@ class IntradayFeatureRecord:
     available_at: datetime
     interval: IntradayInterval
     close: float
-    volume: Optional[int]
-    return_1bar: Optional[float]
-    rolling_return_3bar: Optional[float]
-    rolling_volatility_5bar: Optional[float]
-    session_vwap: Optional[float]
-    opening_range_high: Optional[float]
-    opening_range_low: Optional[float]
+    volume: int | None
+    return_1bar: float | None
+    rolling_return_3bar: float | None
+    rolling_volatility_5bar: float | None
+    session_vwap: float | None
+    opening_range_high: float | None
+    opening_range_low: float | None
     opening_range_status: OpeningRangeStatus
-    opening_range_breakout: Optional[int]  # +1 (bullish), -1 (bearish), 0 (inside), None (before completion)
+    opening_range_breakout: int | None  # +1 (bullish), -1 (bearish), 0 (inside), None (before completion)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert feature record to dictionary for logging and downstream pipelines."""
         data = asdict(self)
         data["candle_timestamp"] = self.candle_timestamp.isoformat()
@@ -595,7 +592,7 @@ class IntradayFeatureRecord:
 def compute_intraday_features(
     candles: Sequence[IntradayCandle],
     opening_range_minutes: int = 15,
-) -> List[IntradayFeatureRecord]:
+) -> list[IntradayFeatureRecord]:
     """Extract deterministic intraday features from completed IntradayCandle objects.
 
     Features Computed:
@@ -628,17 +625,17 @@ def compute_intraday_features(
     sorted_candles = sorted(candles, key=lambda c: (c.symbol, c.timestamp))
 
     # Group candles by symbol for independent feature extraction
-    by_symbol: Dict[str, List[IntradayCandle]] = defaultdict(list)
+    by_symbol: dict[str, list[IntradayCandle]] = defaultdict(list)
     for c in sorted_candles:
         by_symbol[c.symbol].append(c)
 
-    all_features: List[IntradayFeatureRecord] = []
+    all_features: list[IntradayFeatureRecord] = []
 
-    for sym, sym_candles in by_symbol.items():
+    for sym_candles in by_symbol.values():
         # Track session state
-        current_session_date: Optional[date] = None
-        session_candles: List[IntradayCandle] = []
-        session_returns: List[float] = []
+        current_session_date: date | None = None
+        session_candles: list[IntradayCandle] = []
+        session_returns: list[float] = []
 
         # VWAP accumulators
         cum_typical_volume: float = 0.0
@@ -646,9 +643,9 @@ def compute_intraday_features(
         is_vwap_valid: bool = True
 
         # Opening range state
-        opening_range_candles: List[IntradayCandle] = []
-        opening_range_high: Optional[float] = None
-        opening_range_low: Optional[float] = None
+        opening_range_candles: list[IntradayCandle] = []
+        opening_range_high: float | None = None
+        opening_range_low: float | None = None
         opening_range_status: OpeningRangeStatus = OpeningRangeStatus.IN_PROGRESS
         is_opening_range_valid: bool = True
 
@@ -678,7 +675,7 @@ def compute_intraday_features(
             session_candles.append(c)
 
             # 1. return_1bar calculation (strictly within same session)
-            return_1bar: Optional[float] = None
+            return_1bar: float | None = None
             if len(session_candles) >= 2:
                 prev_c = session_candles[-2]
                 if prev_c.close > 0:
@@ -686,14 +683,14 @@ def compute_intraday_features(
                     session_returns.append(return_1bar)
 
             # 2. rolling_return_3bar calculation (needs 3 prior completed candles in same session)
-            rolling_return_3bar: Optional[float] = None
+            rolling_return_3bar: float | None = None
             if len(session_candles) >= 4:
                 base_c = session_candles[-4]  # candle from 3 bars ago
                 if base_c.close > 0:
                     rolling_return_3bar = (c.close - base_c.close) / base_c.close
 
             # 3. rolling_volatility_5bar calculation (needs 5 returns in same session)
-            rolling_volatility_5bar: Optional[float] = None
+            rolling_volatility_5bar: float | None = None
             if len(session_returns) >= 5:
                 window_returns = session_returns[-5:]
                 mean_r = sum(window_returns) / 5.0
@@ -701,7 +698,7 @@ def compute_intraday_features(
                 rolling_volatility_5bar = math.sqrt(variance)
 
             # 4. session_vwap calculation
-            session_vwap: Optional[float] = None
+            session_vwap: float | None = None
             if is_vwap_valid:
                 if c.volume is not None and c.volume_reported and c.volume >= 0:
                     typical_price = (c.high + c.low + c.close) / 3.0
@@ -715,7 +712,7 @@ def compute_intraday_features(
                     session_vwap = None
 
             # 5. Opening Range calculation
-            opening_range_breakout: Optional[int] = None
+            opening_range_breakout: int | None = None
             if is_opening_range_valid:
                 # Time elapsed from session open to this bar's completion
                 nominal_session_open = datetime.combine(candle_date, REGULAR_MARKET_OPEN, tzinfo=IST)
@@ -785,12 +782,12 @@ class IntradayDatasetObservation:
     interval: IntradayInterval
     features: IntradayFeatureRecord
     target_horizon_bars: int
-    target_return: Optional[float]
-    target_direction: Optional[str]  # "UP", "DOWN", or None
-    target_binary: Optional[int]     # 1, 0, or None
-    target_realized_at: Optional[datetime]
+    target_return: float | None
+    target_direction: str | None  # "UP", "DOWN", or None
+    target_binary: int | None     # 1, 0, or None
+    target_realized_at: datetime | None
     target_status: IntradayTargetStatus
-    candle: Optional[IntradayCandle] = None
+    candle: IntradayCandle | None = None
 
     @property
     def has_target(self) -> bool:
@@ -812,7 +809,7 @@ class IntradayDatasetObservation:
         """Alias for candle_timestamp."""
         return self.candle_timestamp
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert observation to flat dictionary for tabular processing."""
         data = {
             "symbol": self.symbol,
@@ -839,7 +836,7 @@ def assemble_intraday_dataset(
     candles: Sequence[IntradayCandle],
     horizon_bars: int = 3,
     opening_range_minutes: int = 15,
-) -> List[IntradayDatasetObservation]:
+) -> list[IntradayDatasetObservation]:
     """Assemble a leakage-safe intraday dataset with point-in-time features and forward targets.
 
     Mathematical Formulation:
@@ -882,11 +879,11 @@ def assemble_intraday_dataset(
     features_by_key = {(f.symbol, f.candle_timestamp): f for f in feature_records}
 
     # Group by (symbol, session_date) to prevent cross-session target generation
-    by_session: Dict[Tuple[str, date], List[IntradayCandle]] = defaultdict(list)
+    by_session: dict[tuple[str, date], list[IntradayCandle]] = defaultdict(list)
     for c in sorted_candles:
         by_session[(c.symbol, c.timestamp.date())].append(c)
 
-    dataset: List[IntradayDatasetObservation] = []
+    dataset: list[IntradayDatasetObservation] = []
 
     for (sym, s_date), s_candles in by_session.items():
         n_candles = len(s_candles)
@@ -894,10 +891,10 @@ def assemble_intraday_dataset(
 
         for idx, current_candle in enumerate(s_candles):
             target_idx = idx + horizon_bars
-            target_return: Optional[float] = None
-            target_direction: Optional[str] = None
-            target_binary: Optional[int] = None
-            target_realized_at: Optional[datetime] = None
+            target_return: float | None = None
+            target_direction: str | None = None
+            target_binary: int | None = None
+            target_realized_at: datetime | None = None
             target_status: IntradayTargetStatus
 
             if target_idx >= n_candles:
@@ -955,9 +952,9 @@ class IntradaySplit:
     """Artifacts and temporal boundaries for a single chronological or walk-forward split."""
 
     fold: int
-    train_observations: List[IntradayDatasetObservation]
-    val_observations: List[IntradayDatasetObservation]
-    embargo_observations: List[IntradayDatasetObservation]
+    train_observations: list[IntradayDatasetObservation]
+    val_observations: list[IntradayDatasetObservation]
+    embargo_observations: list[IntradayDatasetObservation]
     train_start: datetime
     train_end: datetime
     train_target_cutoff: datetime
@@ -989,7 +986,7 @@ class IntradaySplit:
         """Alias for val_end timestamp."""
         return self.val_end
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize fold split metadata."""
         return {
             "fold": self.fold,
@@ -1017,7 +1014,7 @@ def generate_intraday_chronological_splits(
     min_train_ratio: float = 0.4,
     min_train_samples: int = 10,
     min_val_samples: int = 5,
-) -> List[IntradaySplit]:
+) -> list[IntradaySplit]:
     """Generate chronological expanding-window walk-forward splits with strict target embargoes.
 
     Partitioning Mathematics & Temporal Leakage Invariants:
@@ -1075,7 +1072,7 @@ def generate_intraday_chronological_splits(
             f"Calculated validation fold size ({step_size}) is less than min_val_samples ({min_val_samples})."
         )
 
-    splits: List[IntradaySplit] = []
+    splits: list[IntradaySplit] = []
 
     for fold in range(n_splits):
         train_end_idx = initial_train_size + (fold * step_size)
@@ -1089,8 +1086,8 @@ def generate_intraday_chronological_splits(
         # Find observations that fall within the embargo window
         # (any observation that was forming or realized on or before training target realization cutoff)
         rem_obs = labeled[train_end_idx:]
-        embargo_obs: List[IntradayDatasetObservation] = []
-        val_candidates: List[IntradayDatasetObservation] = []
+        embargo_obs: list[IntradayDatasetObservation] = []
+        val_candidates: list[IntradayDatasetObservation] = []
 
         for candidate in rem_obs:
             if candidate.candle_timestamp < target_cutoff or candidate.available_at <= target_cutoff:
@@ -1166,9 +1163,9 @@ class IntradayBaselinePrediction:
     predicted_probability: float  # Continuous probability of UP in [0.0, 1.0]
     predicted_binary: int         # Hard binary prediction (1 for UP, 0 for DOWN)
     actual_binary: int            # Ground truth direction (1 for UP, 0 for DOWN)
-    actual_return: Optional[float]
+    actual_return: float | None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize prediction metadata."""
         return {
             "symbol": self.symbol,
@@ -1199,15 +1196,15 @@ class IntradayEvaluationMetrics:
     false_positives: int
     false_negatives: int
     accuracy: float
-    precision_up: Optional[float]
-    recall_up: Optional[float]
-    f1_up: Optional[float]
-    balanced_accuracy: Optional[float]
+    precision_up: float | None
+    recall_up: float | None
+    f1_up: float | None
+    balanced_accuracy: float | None
     brier_score: float
     log_loss: float
-    confusion_matrix: List[List[int]]  # [[TN, FP], [FN, TP]]
+    confusion_matrix: list[list[int]]  # [[TN, FP], [FN, TP]]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert metrics to dictionary with rounded floats."""
         return {
             "model_name": self.model_name,
@@ -1327,9 +1324,8 @@ class IntradayBaseline:
 
     def fit(self, train_obs: Sequence[IntradayDatasetObservation]) -> None:
         """Fit baseline strategy strictly from the training partition."""
-        pass
 
-    def predict(self, obs: IntradayDatasetObservation) -> Tuple[int, float]:
+    def predict(self, obs: IntradayDatasetObservation) -> tuple[int, float]:
         """Predict directional class and continuous probability for an observation.
 
         Returns:
@@ -1369,7 +1365,7 @@ class MajorityClassBaseline(IntradayBaseline):
             self.majority_label = 0
             self.majority_prob = 0.0
 
-    def predict(self, obs: IntradayDatasetObservation) -> Tuple[int, float]:
+    def predict(self, obs: IntradayDatasetObservation) -> tuple[int, float]:
         return self.majority_label, self.majority_prob
 
 
@@ -1386,7 +1382,7 @@ class ConstantProbabilityBaseline(IntradayBaseline):
     def fit(self, train_obs: Sequence[IntradayDatasetObservation]) -> None:
         pass  # Zero parameters fitted
 
-    def predict(self, obs: IntradayDatasetObservation) -> Tuple[int, float]:
+    def predict(self, obs: IntradayDatasetObservation) -> tuple[int, float]:
         return 0, 0.50
 
 
@@ -1415,7 +1411,7 @@ class TrainingPriorBaseline(IntradayBaseline):
         self.p_up = up_count / len(labeled)
         self.hard_label = 1 if self.p_up > 0.50 else 0
 
-    def predict(self, obs: IntradayDatasetObservation) -> Tuple[int, float]:
+    def predict(self, obs: IntradayDatasetObservation) -> tuple[int, float]:
         return self.hard_label, self.p_up
 
 
@@ -1445,7 +1441,7 @@ class PersistenceBaseline(IntradayBaseline):
         self.fallback_p_up = up_count / len(labeled)
         self.fallback_hard_label = 1 if self.fallback_p_up > 0.50 else 0
 
-    def predict(self, obs: IntradayDatasetObservation) -> Tuple[int, float]:
+    def predict(self, obs: IntradayDatasetObservation) -> tuple[int, float]:
         ret1 = obs.features.return_1bar
         if ret1 is not None:
             if ret1 > 0.0:
@@ -1466,9 +1462,9 @@ class IntradayFoldResult:
     train_down_count: int
     val_count: int
     metrics: IntradayEvaluationMetrics
-    predictions: List[IntradayBaselinePrediction]
+    predictions: list[IntradayBaselinePrediction]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert fold result to dictionary."""
         return {
             "fold": self.fold,
@@ -1491,13 +1487,13 @@ class IntradayBaselineAudit:
     total_observations: int
     eligible_observations: int
     excluded_observations: int
-    exclusion_reasons: Dict[str, int]
+    exclusion_reasons: dict[str, int]
     is_synthetic_fixture: bool
     empirical_status: str  # "BLOCKED_NO_EMPIRICAL_DATA" or "EVALUATED"
-    fold_results: List[IntradayFoldResult]
-    aggregate_metrics: Optional[IntradayEvaluationMetrics]
+    fold_results: list[IntradayFoldResult]
+    aggregate_metrics: IntradayEvaluationMetrics | None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert complete audit to dictionary."""
         return {
             "model_name": self.model_name,
@@ -1546,7 +1542,7 @@ def evaluate_intraday_baseline_walk_forward(
     eligible_obs = sum(1 for o in observations if o.has_target)
     excluded_obs = total_obs - eligible_obs
 
-    exclusion_reasons: Dict[str, int] = defaultdict(int)
+    exclusion_reasons: dict[str, int] = defaultdict(int)
     for o in observations:
         if not o.has_target:
             exclusion_reasons[o.target_status.value] += 1
@@ -1558,15 +1554,15 @@ def evaluate_intraday_baseline_walk_forward(
     )
     empirical_status = "BLOCKED_NO_EMPIRICAL_DATA" if is_synthetic else "EVALUATED"
 
-    fold_results: List[IntradayFoldResult] = []
-    seen_val_timestamps: Set[Tuple[str, datetime]] = set()
-    all_oof_predictions: List[IntradayBaselinePrediction] = []
+    fold_results: list[IntradayFoldResult] = []
+    seen_val_timestamps: set[tuple[str, datetime]] = set()
+    all_oof_predictions: list[IntradayBaselinePrediction] = []
 
     for split in splits:
         # Fit baseline on training partition only
         baseline.fit(split.train_observations)
 
-        fold_preds: List[IntradayBaselinePrediction] = []
+        fold_preds: list[IntradayBaselinePrediction] = []
         for val_obs in split.val_observations:
             if not val_obs.has_target or val_obs.target_binary is None or val_obs.target_realized_at is None:
                 continue

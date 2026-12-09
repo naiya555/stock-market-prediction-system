@@ -15,10 +15,9 @@ Demonstrates:
    - Point-in-time 20-day SMA breadth participation percentage.
 """
 
-from datetime import datetime, timedelta
-import json
-from pathlib import Path
 import sys
+from datetime import datetime, timedelta
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -35,14 +34,9 @@ if str(project_root) not in sys.path:
 from app.core.logging_config import get_logger, setup_logging
 from app.market.benchmark import (
     BROAD_MARKET_BENCHMARK,
-    BANKING_BENCHMARK,
-    MarketBreadthObservation,
-    RelativePerformanceFeature,
     align_benchmark_series,
-    compute_market_breadth,
     compute_multi_symbol_breadth_series,
     compute_relative_performance,
-    get_sector_benchmark,
 )
 from app.market.cleaner import clean_market_data
 from app.market.providers.yfinance_provider import YFinanceProvider
@@ -67,7 +61,7 @@ def verify_day26() -> int:
     for sym in test_symbols:
         base, query = provider._resolve_symbols(sym)
         print(f"  Input: {sym:<12} -> Base: {base:<12} Query: {query}")
-        if sym.startswith("^") or sym.startswith("NIFTY") or sym.startswith("BANK"):
+        if sym.startswith(("^", "NIFTY", "BANK")):
             assert not query.endswith(".NS"), f"Index query ticker {query} must not have .NS suffix!"
     print("  [SUCCESS] All benchmark index symbols and aliases resolved correctly.")
 

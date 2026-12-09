@@ -11,7 +11,8 @@ Tests cover:
 - Graceful degradation on ML failure or LLM exceptions.
 """
 
-from datetime import date, datetime, timedelta, timezone
+from datetime import UTC, datetime
+
 import pytest
 
 from app.core.schemas import MarketOHLCV, ValidationError
@@ -24,7 +25,6 @@ from app.llm.client import (
     OllamaLLMClient,
 )
 from app.llm.schemas import (
-    NON_PREDICTIVE_QUALITATIVE_DISCLAIMER,
     LLMDirection,
     LLMReasoningResult,
 )
@@ -38,12 +38,9 @@ from app.prediction.contract import (
 from app.prediction.ensemble import (
     ENSEMBLE_DISCLAIMER,
     EnsembleAgreement,
-    EnsemblePredictionResult,
     EnsembleService,
     EnsembleWeights,
-    TargetRange,
 )
-from app.prediction.service import PredictionService
 
 
 def _create_mock_ml_result(
@@ -51,7 +48,7 @@ def _create_mock_ml_result(
     direction: str = "UP",
     prob_up: float = 0.65,
     status: PredictionStatus = PredictionStatus.SUCCESS,
-    error_message: str = None,
+    error_message: str | None = None,
     latest_bar_timestamp: str = "2026-10-15T15:30:00+05:30",
 ) -> PredictionResult:
     """Helper to create a deterministic mock ML PredictionResult."""
@@ -104,7 +101,7 @@ def _create_mock_llm_result(
         source_references=("Reuters: TCS Q3 Results",),
         confidence_assessment=confidence,
         model_version="gemma3:12b",
-        generated_at=datetime.now(timezone.utc),
+        generated_at=datetime.now(UTC),
     )
 
 
@@ -313,13 +310,13 @@ class TestEnsemblePersistenceAndVerification:
         bars = [
             MarketOHLCV(
                 symbol="INFY",
-                timestamp=datetime(2026, 10, 15, 15, 30, tzinfo=timezone.utc),
+                timestamp=datetime(2026, 10, 15, 15, 30, tzinfo=UTC),
                 open=1795.0, high=1805.0, low=1790.0, close=1800.0, volume=100000,
                 source="yfinance",
             ),
             MarketOHLCV(
                 symbol="INFY",
-                timestamp=datetime(2026, 10, 16, 15, 30, tzinfo=timezone.utc),
+                timestamp=datetime(2026, 10, 16, 15, 30, tzinfo=UTC),
                 open=1802.0, high=1830.0, low=1800.0, close=1825.0, volume=120000,
                 source="yfinance",
             ),

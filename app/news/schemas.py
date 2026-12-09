@@ -5,10 +5,10 @@ Enforces point-in-time integrity, provenance tracking, and isolation between
 publication time and system ingestion time.
 """
 
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
 import hashlib
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
 from urllib.parse import urlparse
 
 from app.core.schemas import ValidationError
@@ -22,9 +22,9 @@ class NewsArticle:
     source: str
     published_at: datetime
     ingested_at: datetime
-    symbols: Tuple[str, ...]
-    url: Optional[str] = None
-    summary: Optional[str] = None
+    symbols: tuple[str, ...]
+    url: str | None = None
+    summary: str | None = None
     provider: str = "generic"
     article_id: str = ""
 
@@ -54,7 +54,7 @@ class NewsArticle:
         # Normalize symbols tuple
         def _norm_sym(s: str) -> str:
             clean = s.strip().upper()
-            if clean.endswith(".NS") or clean.endswith(".BO"):
+            if clean.endswith((".NS", ".BO")):
                 return clean.rsplit(".", 1)[0]
             return clean
 
@@ -90,7 +90,7 @@ class NewsArticle:
         else:
             object.__setattr__(self, "article_id", self.article_id.strip())
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize article to flat dictionary for logging, JSON APIs, and downstream NLP."""
         return {
             "article_id": self.article_id,

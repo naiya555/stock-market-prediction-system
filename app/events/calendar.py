@@ -6,8 +6,9 @@ or through injectable exchange calendar definitions without hardcoded assumption
 """
 
 from abc import ABC, abstractmethod
+from collections.abc import Iterable
 from datetime import date, datetime, time, timedelta
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.core.logging_config import get_logger
@@ -31,24 +32,24 @@ class BaseTradingCalendar(ABC):
         """Return True if the given date is an active equity trading session."""
 
     @abstractmethod
-    def get_next_trading_day(self, day: date) -> Optional[date]:
+    def get_next_trading_day(self, day: date) -> date | None:
         """Return the immediately succeeding trading day strictly after `day`.
 
         Returns None if calendar coverage is exhausted.
         """
 
     @abstractmethod
-    def get_previous_trading_day(self, day: date) -> Optional[date]:
+    def get_previous_trading_day(self, day: date) -> date | None:
         """Return the immediately preceding trading day strictly before `day`.
 
         Returns None if calendar coverage is exhausted.
         """
 
     @abstractmethod
-    def get_trading_days(self, start_date: date, end_date: date) -> List[date]:
+    def get_trading_days(self, start_date: date, end_date: date) -> list[date]:
         """Return chronological list of trading days in [start_date, end_date]."""
 
-    def get_session_times(self, day: date) -> Tuple[datetime, datetime]:
+    def get_session_times(self, day: date) -> tuple[datetime, datetime]:
         """Return (session_open, session_close) datetimes in Asia/Kolkata timezone."""
         return (
             datetime.combine(day, MARKET_OPEN_TIME, tzinfo=IST),
@@ -65,7 +66,7 @@ class MarketDataTradingCalendar(BaseTradingCalendar):
 
     def __init__(self, bars_or_dates: Iterable[Any]) -> None:
         """Initialize calendar from a collection of MarketOHLCV records or date objects."""
-        dates_set: Set[date] = set()
+        dates_set: set[date] = set()
         for item in bars_or_dates:
             if isinstance(item, MarketOHLCV):
                 # Ensure date is interpreted in IST if timestamp is tz-aware
@@ -84,28 +85,28 @@ class MarketDataTradingCalendar(BaseTradingCalendar):
             else:
                 raise TypeError(f"Unsupported item type for trading calendar: {type(item).__name__}")
 
-        self._trading_days: List[date] = sorted(dates_set)
-        self._trading_set: Set[date] = set(self._trading_days)
+        self._trading_days: list[date] = sorted(dates_set)
+        self._trading_set: set[date] = set(self._trading_days)
 
     def is_trading_day(self, day: date) -> bool:
         """Check if day exists in observed market bars."""
         return day in self._trading_set
 
-    def get_next_trading_day(self, day: date) -> Optional[date]:
+    def get_next_trading_day(self, day: date) -> date | None:
         """Find first observed trading day strictly after `day`."""
         for d in self._trading_days:
             if d > day:
                 return d
         return None
 
-    def get_previous_trading_day(self, day: date) -> Optional[date]:
+    def get_previous_trading_day(self, day: date) -> date | None:
         """Find last observed trading day strictly before `day`."""
         for d in reversed(self._trading_days):
             if d < day:
                 return d
         return None
 
-    def get_trading_days(self, start_date: date, end_date: date) -> List[date]:
+    def get_trading_days(self, start_date: date, end_date: date) -> list[date]:
         """Return observed trading days within date range [start_date, end_date]."""
         return [d for d in self._trading_days if start_date <= d <= end_date]
 
@@ -119,9 +120,9 @@ class ExchangeTradingCalendar(BaseTradingCalendar):
 
     def __init__(
         self,
-        holidays: Optional[Iterable[date]] = None,
-        weekend_days: Tuple[int, ...] = (5, 6),  # 5=Saturday, 6=Sunday
-        special_trading_days: Optional[Iterable[date]] = None,
+        holidays: Iterable[date] | None = None,
+        weekend_days: tuple[int, ...] = (5, 6),  # 5=Saturday, 6=Sunday
+        special_trading_days: Iterable[date] | None = None,
         max_forward_search_days: int = 60,
     ) -> None:
         """Initialize exchange calendar with configurable holidays and weekend rules.
@@ -135,9 +136,9 @@ class ExchangeTradingCalendar(BaseTradingCalendar):
                 (e.g., Diwali Muhurat trading).
             max_forward_search_days: Maximum days to search forward before declaring exhaustion.
         """
-        self._holidays: Set[date] = set(holidays or [])
-        self._weekend_days: Set[int] = set(weekend_days)
-        self._special_trading_days: Set[date] = set(special_trading_days or [])
+        self._holidays: set[date] = set(holidays or [])
+        self._weekend_days: set[int] = set(weekend_days)
+        self._special_trading_days: set[date] = set(special_trading_days or [])
         self._max_search_days: int = max_forward_search_days
 
     def is_trading_day(self, day: date) -> bool:
@@ -146,11 +147,9 @@ class ExchangeTradingCalendar(BaseTradingCalendar):
             return True
         if day.weekday() in self._weekend_days:
             return False
-        if day in self._holidays:
-            return False
-        return True
+        return day not in self._holidays
 
-    def get_next_trading_day(self, day: date) -> Optional[date]:
+    def get_next_trading_day(self, day: date) -> date | None:
         """Find the next trading day strictly after `day` within max search bounds."""
         curr = day + timedelta(days=1)
         for _ in range(self._max_search_days):
@@ -159,7 +158,7 @@ class ExchangeTradingCalendar(BaseTradingCalendar):
             curr += timedelta(days=1)
         return None
 
-    def get_previous_trading_day(self, day: date) -> Optional[date]:
+    def get_previous_trading_day(self, day: date) -> date | None:
         """Find the previous trading day strictly before `day` within max search bounds."""
         curr = day - timedelta(days=1)
         for _ in range(self._max_search_days):
@@ -168,11 +167,11 @@ class ExchangeTradingCalendar(BaseTradingCalendar):
             curr -= timedelta(days=1)
         return None
 
-    def get_trading_days(self, start_date: date, end_date: date) -> List[date]:
+    def get_trading_days(self, start_date: date, end_date: date) -> list[date]:
         """Return all trading days within [start_date, end_date]."""
         if start_date > end_date:
             return []
-        days: List[date] = []
+        days: list[date] = []
         curr = start_date
         while curr <= end_date:
             if self.is_trading_day(curr):

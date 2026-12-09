@@ -18,9 +18,9 @@ Validates:
 15. Preservation of original immutable prediction records.
 """
 
-from datetime import datetime, timedelta, timezone
 import sqlite3
-from typing import Optional
+from datetime import UTC, datetime
+
 import pytest
 
 from app.core.schemas import MarketOHLCV
@@ -28,12 +28,10 @@ from app.database.connection import create_connection
 from app.database.repository import PredictionRepository
 from app.history.contract import (
     ActualOutcome,
-    EvaluationMetrics,
-    VerificationRecord,
     VerificationStatus,
 )
 from app.history.evaluator import PredictionEvaluator
-from app.history.verifier import OutcomeVerifier, parse_session_date
+from app.history.verifier import OutcomeVerifier
 from app.market.providers.base import BaseMarketDataProvider
 from app.prediction.contract import (
     PredictionDataQuality,
@@ -45,7 +43,7 @@ from app.prediction.contract import (
 class MockProvider(BaseMarketDataProvider):
     """Deterministic in-memory mock provider for testing without network calls."""
 
-    def __init__(self, bars: Optional[list] = None) -> None:
+    def __init__(self, bars: list | None = None) -> None:
         self._bars = list(bars or [])
 
     @property
@@ -122,7 +120,7 @@ def make_bar(
     symbol: str,
     ts: datetime,
     close: float,
-    open_: Optional[float] = None,
+    open_: float | None = None,
 ) -> MarketOHLCV:
     """Helper to construct physical MarketOHLCV bar."""
     o = open_ or close
@@ -321,8 +319,8 @@ def test_verification_correct_and_incorrect_directional_outcomes(in_memory_repo:
     # Prediction 3: Predicted DOWN (Correct via zero-return rule)
     pid3 = make_dummy_prediction(in_memory_repo, pid="p-3", pred_dir="DOWN", pred_lbl=0, latest_bar_ts="2026-10-14")
 
-    t0 = datetime(2026, 10, 14, 0, 0, tzinfo=timezone.utc)
-    t1 = datetime(2026, 10, 15, 0, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 10, 14, 0, 0, tzinfo=UTC)
+    t1 = datetime(2026, 10, 15, 0, 0, tzinfo=UTC)
 
     # 1. Bars where next close is higher (1000 -> 1020, UP)
     bars_up = [make_bar("BHARTIARTL", t0, 1000.0), make_bar("BHARTIARTL", t1, 1020.0)]
@@ -353,7 +351,7 @@ def test_verification_correct_and_incorrect_directional_outcomes(in_memory_repo:
 def test_verification_pending_target_session(in_memory_repo: PredictionRepository):
     """Verify that when session t+1 has not occurred yet, outcome is returned as PENDING."""
     pid = make_dummy_prediction(in_memory_repo, pid="p-pending", latest_bar_ts="2026-10-14")
-    t0 = datetime(2026, 10, 14, 0, 0, tzinfo=timezone.utc)
+    t0 = datetime(2026, 10, 14, 0, 0, tzinfo=UTC)
 
     # Market bars only contain session t (no session t+1 exists yet)
     bars = [make_bar("BHARTIARTL", t0, 1000.0)]
@@ -373,8 +371,8 @@ def test_verification_weekend_and_market_holiday_handling(in_memory_repo: Predic
     # Prediction made on Friday (2026-10-09)
     pid = make_dummy_prediction(in_memory_repo, pid="p-weekend", latest_bar_ts="2026-10-09")
 
-    fri = datetime(2026, 10, 9, 0, 0, tzinfo=timezone.utc)
-    mon = datetime(2026, 10, 12, 0, 0, tzinfo=timezone.utc)  # Monday session (3 days later)
+    fri = datetime(2026, 10, 9, 0, 0, tzinfo=UTC)
+    mon = datetime(2026, 10, 12, 0, 0, tzinfo=UTC)  # Monday session (3 days later)
 
     bars = [make_bar("BHARTIARTL", fri, 1000.0), make_bar("BHARTIARTL", mon, 1030.0)]
 
@@ -398,7 +396,7 @@ def test_verification_missing_or_incomplete_market_data(in_memory_repo: Predicti
     assert rec1.status == VerificationStatus.DATA_UNAVAILABLE
 
     # Reference bar date missing in bars
-    other_bar = make_bar("BHARTIARTL", datetime(2026, 1, 1, tzinfo=timezone.utc), 1000.0)
+    other_bar = make_bar("BHARTIARTL", datetime(2026, 1, 1, tzinfo=UTC), 1000.0)
     rec2 = verifier.verify_prediction(pid, market_bars=[other_bar], persist=True)
     assert rec2.status == VerificationStatus.DATA_UNAVAILABLE
     assert "Reference session date" in rec2.message
@@ -421,8 +419,8 @@ def test_verification_ineligible_predictions(in_memory_repo: PredictionRepositor
 def test_verification_invalid_prices_handling(in_memory_repo: PredictionRepository):
     """Verify that non-positive prices in market bars return DATA_UNAVAILABLE safely."""
     pid = make_dummy_prediction(in_memory_repo, pid="p-inv-price", latest_bar_ts="2026-10-14")
-    t0 = datetime(2026, 10, 14, tzinfo=timezone.utc)
-    t1 = datetime(2026, 10, 15, tzinfo=timezone.utc)
+    t0 = datetime(2026, 10, 14, tzinfo=UTC)
+    t1 = datetime(2026, 10, 15, tzinfo=UTC)
 
     # Target bar has 0.0 close
     bars = [
@@ -452,8 +450,8 @@ def test_evaluator_accuracy_and_denominator_correctness(in_memory_repo: Predicti
     # - p4: ineligible (status MODEL_UNAVAILABLE)
     pid1 = make_dummy_prediction(in_memory_repo, pid="p1", pred_dir="UP", pred_lbl=1)
     pid2 = make_dummy_prediction(in_memory_repo, pid="p2", pred_dir="UP", pred_lbl=1)
-    pid3 = make_dummy_prediction(in_memory_repo, pid="p3", pred_dir="UP", pred_lbl=1)
-    pid4 = make_dummy_prediction(in_memory_repo, pid="p4", status=PredictionStatus.MODEL_UNAVAILABLE)
+    make_dummy_prediction(in_memory_repo, pid="p3", pred_dir="UP", pred_lbl=1)
+    make_dummy_prediction(in_memory_repo, pid="p4", status=PredictionStatus.MODEL_UNAVAILABLE)
 
     # Save actuals only for p1 and p2
     in_memory_repo.save_actual(ActualOutcome(
@@ -553,8 +551,8 @@ def test_evaluator_preservation_of_immutable_prediction_records(in_memory_repo: 
     pid = make_dummy_prediction(in_memory_repo, pid="p-check-immut")
     pred_before = in_memory_repo.get_prediction(pid)
 
-    t0 = datetime(2026, 10, 14, tzinfo=timezone.utc)
-    t1 = datetime(2026, 10, 15, tzinfo=timezone.utc)
+    t0 = datetime(2026, 10, 14, tzinfo=UTC)
+    t1 = datetime(2026, 10, 15, tzinfo=UTC)
     bars = [make_bar("BHARTIARTL", t0, 1000.0), make_bar("BHARTIARTL", t1, 1010.0)]
 
     verifier = OutcomeVerifier(in_memory_repo)

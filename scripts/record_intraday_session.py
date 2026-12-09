@@ -16,12 +16,10 @@ Usage:
 """
 
 import argparse
-from datetime import datetime
 import json
-import os
-from pathlib import Path
 import sys
-from typing import Optional
+from datetime import datetime
+from pathlib import Path
 
 # Ensure repository root is in python path
 ROOT_DIR = Path(__file__).resolve().parent.parent
@@ -32,7 +30,6 @@ from app.market.intraday import IntradayInterval
 from app.market.providers.yfinance_provider import YFinanceIntradayProvider
 from app.market.recorder import (
     CandleProvenance,
-    EvaluationReadinessStatus,
     IntradayArchiveStore,
     IntradaySessionRecorder,
     TestIntradayRecorderAdapter,
@@ -194,7 +191,7 @@ def run_readiness_audit(
     store: IntradayArchiveStore,
     symbol: str,
     interval: IntradayInterval,
-    min_candles: Optional[int] = None,
+    min_candles: int | None = None,
 ) -> int:
     report = check_evaluation_readiness(
         store=store,
@@ -239,7 +236,7 @@ def main() -> int:
     clean_symbol = args.symbol.strip().upper() if args.symbol else ""
     if not clean_symbol or clean_symbol not in supported_symbols:
         print(
-            f"Configuration error: Unsupported or unauthorized symbol '{args.symbol}'. Supported: {sorted(list(supported_symbols))}",
+            f"Configuration error: Unsupported or unauthorized symbol '{args.symbol}'. Supported: {sorted(supported_symbols)}",
             file=sys.stderr,
         )
         return 1

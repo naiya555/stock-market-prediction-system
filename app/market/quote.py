@@ -7,7 +7,7 @@ freshness metadata, session state alignment, and provider delay disclosures.
 from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import Enum
-from typing import Any, Dict, Optional
+from typing import Any
 
 from app.core.schemas import MarketQuote, ValidationError
 from app.market.session import MarketSessionState
@@ -40,13 +40,13 @@ class LiveQuote:
     source: str
     session_state: MarketSessionState
     freshness_status: DataFreshnessStatus
-    open_price: Optional[float] = None
-    day_high: Optional[float] = None
-    day_low: Optional[float] = None
-    previous_close: Optional[float] = None
-    change: Optional[float] = None
-    change_percent: Optional[float] = None
-    volume: Optional[int] = None
+    open_price: float | None = None
+    day_high: float | None = None
+    day_low: float | None = None
+    previous_close: float | None = None
+    change: float | None = None
+    change_percent: float | None = None
+    volume: int | None = None
     currency: str = "INR"
     is_delayed: bool = True
     delay_minutes: int = 15
@@ -105,7 +105,7 @@ class LiveQuote:
             volume=self.volume,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize quote to dictionary with ISO formatted timestamps and enum values."""
         data = asdict(self)
         data["timestamp"] = self.timestamp.isoformat()

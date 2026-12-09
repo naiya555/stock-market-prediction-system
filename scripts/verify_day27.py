@@ -13,10 +13,10 @@ Demonstrates:
 5. Invariant audit: validates non-empty payloads, valid URLs, and structured JSON serialization.
 """
 
-from datetime import datetime, timedelta, timezone
 import json
-from pathlib import Path
 import sys
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 # Configure UTF-8 encoding on Windows if supported
@@ -82,7 +82,7 @@ def verify_day27() -> int:
         assert art.provider == "rss_news_provider", "Provider identifier must be preserved"
         assert len(art.article_id) == 16, "Article ID must be deterministic 16-hex hash"
         # In live fetching, publication must not be in the distant future
-        now_ist = datetime.now(timezone.utc).astimezone(IST)
+        now_ist = datetime.now(UTC).astimezone(IST)
         assert art.published_at <= now_ist + timedelta(hours=1), "Publication time cannot be in the future"
     print("  [SUCCESS] All ingested records strictly satisfy canonical NewsArticle constraints.")
     print("  [SUCCESS] Ingestion timestamp is strictly distinct from publication timestamp.")
@@ -102,7 +102,7 @@ def verify_day27() -> int:
     # 4. Point-in-Time Temporal Filtering (Zero Look-Ahead Bias)
     print("\n--- 4. Point-in-Time Historical Session Filtering ---")
     # Simulate a market session decision cutoff: 24 hours ago
-    now_ist = datetime.now(timezone.utc).astimezone(IST)
+    now_ist = datetime.now(UTC).astimezone(IST)
     as_of_cutoff = now_ist - timedelta(hours=24)
 
     past_eligible = filter_news_point_in_time(dedup_result.articles, as_of_time=as_of_cutoff)

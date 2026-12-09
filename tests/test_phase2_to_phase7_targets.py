@@ -14,8 +14,8 @@ Validates:
 6. History endpoint and preservation of existing audit records.
 """
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from app.api.app import create_app
 from app.prediction.router import CapabilityStatus, ModelRouter

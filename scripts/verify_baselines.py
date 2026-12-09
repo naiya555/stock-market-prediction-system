@@ -14,8 +14,8 @@ Validates:
 7. Verification that zero leakage occurred and identical test indices were evaluated.
 """
 
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -32,7 +32,6 @@ if str(project_root) not in sys.path:
 from app.market.pipeline import run_market_data_pipeline
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.training.baselines import (
-    BaselineComparisonReport,
     evaluate_baseline_comparison,
 )
 from app.training.feature_matrix import assemble_feature_matrix

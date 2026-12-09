@@ -29,13 +29,13 @@ Workflows Tested:
 
 import asyncio
 import json
-import os
-from pathlib import Path
 import shutil
 import subprocess
 import sys
 import time
 import urllib.request
+from pathlib import Path
+
 import websockets
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -81,7 +81,7 @@ class ChromeCDPClient:
         except Exception:
             pass
 
-    async def send(self, method: str, params: dict = None):
+    async def send(self, method: str, params: dict | None = None):
         cmd_id = self._next_id
         self._next_id += 1
         future = asyncio.get_event_loop().create_future()
@@ -152,7 +152,7 @@ async def execute_real_browser_audit(port: int = 8000) -> dict:
         f"--remote-debugging-port={cdp_port}",
         "--disable-gpu",
         "--disable-cache",
-        f"--user-data-dir={str(profile_dir)}",
+        f"--user-data-dir={profile_dir!s}",
         url
     ])
 
@@ -177,7 +177,7 @@ async def execute_real_browser_audit(port: int = 8000) -> dict:
         else:
             raise RuntimeError(f"Could not connect to browser CDP port {cdp_port}")
 
-        page_target = [t for t in targets if t.get("type") == "page"][0]
+        page_target = next(t for t in targets if t.get("type") == "page")
         cdp = ChromeCDPClient(page_target["webSocketDebuggerUrl"])
         await cdp.connect()
 

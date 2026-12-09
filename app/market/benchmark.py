@@ -9,11 +9,11 @@ Provides deterministic, point-in-time calculation of:
   breadth thrust, net advances, moving average breadth participation).
 """
 
-from collections import defaultdict
-from dataclasses import asdict, dataclass
-from datetime import date, datetime
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.core.schemas import MarketOHLCV
@@ -28,7 +28,7 @@ BANKING_BENCHMARK = "^NSEBANK"  # NIFTY Bank
 IT_BENCHMARK = "^CNXIT"  # NIFTY IT
 TELECOM_BENCHMARK = "NIFTY_TELECOMMUNICATIONS"  # NIFTY Telecommunications
 
-SECTOR_BENCHMARK_MAP: Dict[str, str] = {
+SECTOR_BENCHMARK_MAP: dict[str, str] = {
     "BROAD": BROAD_MARKET_BENCHMARK,
     "NIFTY": BROAD_MARKET_BENCHMARK,
     "NIFTY50": BROAD_MARKET_BENCHMARK,
@@ -63,17 +63,17 @@ class RelativePerformanceFeature:
     benchmark_symbol: str
     timestamp: datetime
     stock_close: float
-    benchmark_close: Optional[float]
-    stock_daily_return: Optional[float]
-    benchmark_daily_return: Optional[float]
-    relative_return: Optional[float]  # Excess return / alpha (R_stock - R_benchmark)
-    relative_strength: Optional[float]  # Ratio: stock_close / benchmark_close
-    relative_strength_momentum_5d: Optional[float]  # (RS_t / RS_{t-5}) - 1
-    relative_strength_momentum_20d: Optional[float]  # (RS_t / RS_{t-20}) - 1
-    rolling_beta_20d: Optional[float]  # Cov(R_s, R_b) / Var(R_b)
-    rolling_correlation_20d: Optional[float]  # Cov(R_s, R_b) / (Std(R_s) * Std(R_b))
+    benchmark_close: float | None
+    stock_daily_return: float | None
+    benchmark_daily_return: float | None
+    relative_return: float | None  # Excess return / alpha (R_stock - R_benchmark)
+    relative_strength: float | None  # Ratio: stock_close / benchmark_close
+    relative_strength_momentum_5d: float | None  # (RS_t / RS_{t-5}) - 1
+    relative_strength_momentum_20d: float | None  # (RS_t / RS_{t-20}) - 1
+    rolling_beta_20d: float | None  # Cov(R_s, R_b) / Var(R_b)
+    rolling_correlation_20d: float | None  # Cov(R_s, R_b) / (Std(R_s) * Std(R_b))
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert feature record to flat dictionary for ML pipelines and logging."""
         return {
             "symbol": self.symbol,
@@ -92,7 +92,7 @@ class RelativePerformanceFeature:
         }
 
     @staticmethod
-    def relative_return_round(val: Optional[float], decimals: int = 6) -> Optional[float]:
+    def relative_return_round(val: float | None, decimals: int = 6) -> float | None:
         """Safely round optional float value."""
         return round(val, decimals) if val is not None else None
 
@@ -106,12 +106,12 @@ class MarketBreadthObservation:
     advances: int
     declines: int
     unchanged: int
-    advance_decline_ratio: Optional[float]  # advances / declines (None if declines == 0)
-    breadth_thrust: Optional[float]  # advances / total_stocks
+    advance_decline_ratio: float | None  # advances / declines (None if declines == 0)
+    breadth_thrust: float | None  # advances / total_stocks
     net_advances: int  # advances - declines
-    pct_above_sma20: Optional[float]  # Fraction of stocks trading above their 20-day SMA
+    pct_above_sma20: float | None  # Fraction of stocks trading above their 20-day SMA
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert observation to flat dictionary."""
         return {
             "timestamp": self.timestamp.isoformat(),
@@ -130,7 +130,7 @@ def compute_covariance(
     x: Sequence[float],
     y: Sequence[float],
     ddof: int = 1,
-) -> Optional[float]:
+) -> float | None:
     """Compute sample covariance between two equal-length numeric sequences.
 
     Formula:
@@ -161,7 +161,7 @@ def compute_covariance(
 def align_benchmark_series(
     stock_bars: Sequence[MarketOHLCV],
     benchmark_bars: Sequence[MarketOHLCV],
-) -> List[Tuple[MarketOHLCV, Optional[MarketOHLCV]]]:
+) -> list[tuple[MarketOHLCV, MarketOHLCV | None]]:
     """Strict point-in-time alignment of stock bars with benchmark bars.
 
     Matches each stock session strictly to the benchmark session sharing the exact
@@ -178,11 +178,11 @@ def align_benchmark_series(
         List of (stock_bar, paired_benchmark_bar_or_none) aligned 1:1 with stock_bars.
     """
     # Build fast lookup by date for benchmark
-    bench_by_date: Dict[date, MarketOHLCV] = {
+    bench_by_date: dict[date, MarketOHLCV] = {
         b.timestamp.date(): b for b in benchmark_bars
     }
 
-    aligned: List[Tuple[MarketOHLCV, Optional[MarketOHLCV]]] = []
+    aligned: list[tuple[MarketOHLCV, MarketOHLCV | None]] = []
     for s_bar in stock_bars:
         s_date = s_bar.timestamp.date()
         b_bar = bench_by_date.get(s_date)
@@ -196,7 +196,7 @@ def compute_relative_performance(
     benchmark_bars: Sequence[MarketOHLCV],
     beta_window: int = 20,
     min_periods: int = 10,
-) -> List[RelativePerformanceFeature]:
+) -> list[RelativePerformanceFeature]:
     """Compute point-in-time relative performance and risk metrics against a benchmark.
 
     Calculates:
@@ -235,13 +235,13 @@ def compute_relative_performance(
 
     # 2. Extract price sequences
     stock_prices = [s.close for s, _ in aligned]
-    bench_prices: List[Optional[float]] = [b.close if b is not None else None for _, b in aligned]
+    bench_prices: list[float | None] = [b.close if b is not None else None for _, b in aligned]
 
     # 3. Compute daily returns independently
     stock_returns = calculate_daily_returns(stock_prices)
 
     # Compute benchmark daily returns where available
-    bench_returns: List[Optional[float]] = [None] * n
+    bench_returns: list[float | None] = [None] * n
     for t in range(1, n):
         prev_b = bench_prices[t - 1]
         curr_b = bench_prices[t]
@@ -251,7 +251,7 @@ def compute_relative_performance(
             bench_returns[t] = None
 
     # 4. Compute Relative Strength Ratios
-    rs_ratios: List[Optional[float]] = [None] * n
+    rs_ratios: list[float | None] = [None] * n
     for t in range(n):
         s_close = stock_prices[t]
         b_close = bench_prices[t]
@@ -261,10 +261,10 @@ def compute_relative_performance(
             rs_ratios[t] = None
 
     # 5. Compute features session by session
-    features: List[RelativePerformanceFeature] = []
+    features: list[RelativePerformanceFeature] = []
 
     for t in range(n):
-        s_bar, b_bar = aligned[t]
+        s_bar, _b_bar = aligned[t]
         s_close = stock_prices[t]
         b_close = bench_prices[t]
         s_ret = stock_returns[t]
@@ -279,27 +279,27 @@ def compute_relative_performance(
         rs_curr = rs_ratios[t]
 
         # 5d RS Momentum
-        rs_mom_5d: Optional[float] = None
+        rs_mom_5d: float | None = None
         if t >= 5 and rs_curr is not None:
             rs_5d_prev = rs_ratios[t - 5]
             if rs_5d_prev is not None and rs_5d_prev > 0.0:
                 rs_mom_5d = (rs_curr / rs_5d_prev) - 1.0
 
         # 20d RS Momentum
-        rs_mom_20d: Optional[float] = None
+        rs_mom_20d: float | None = None
         if t >= 20 and rs_curr is not None:
             rs_20d_prev = rs_ratios[t - 20]
             if rs_20d_prev is not None and rs_20d_prev > 0.0:
                 rs_mom_20d = (rs_curr / rs_20d_prev) - 1.0
 
         # Rolling Beta and Correlation over beta_window
-        rolling_beta: Optional[float] = None
-        rolling_corr: Optional[float] = None
+        rolling_beta: float | None = None
+        rolling_corr: float | None = None
 
         if t >= min_periods:
             start_idx = max(0, t - beta_window + 1)
-            paired_s: List[float] = []
-            paired_b: List[float] = []
+            paired_s: list[float] = []
+            paired_b: list[float] = []
             for k in range(start_idx, t + 1):
                 r_s = stock_returns[k]
                 r_b = bench_returns[k]
@@ -345,8 +345,8 @@ def compute_relative_performance(
 
 def compute_market_breadth(
     timestamp: datetime,
-    stock_returns: Dict[str, Optional[float]],
-    stock_sma_status: Optional[Dict[str, bool]] = None,
+    stock_returns: dict[str, float | None],
+    stock_sma_status: dict[str, bool] | None = None,
 ) -> MarketBreadthObservation:
     """Compute cross-sectional market breadth metrics for a single market session.
 
@@ -377,7 +377,7 @@ def compute_market_breadth(
     thrust = (advances / total) if total > 0 else None
     net_adv = advances - declines
 
-    pct_above_sma: Optional[float] = None
+    pct_above_sma: float | None = None
     if stock_sma_status:
         valid_statuses = [v for v in stock_sma_status.values() if v is not None]
         if valid_statuses:
@@ -397,9 +397,9 @@ def compute_market_breadth(
 
 
 def compute_multi_symbol_breadth_series(
-    multi_symbol_bars: Dict[str, Sequence[MarketOHLCV]],
+    multi_symbol_bars: dict[str, Sequence[MarketOHLCV]],
     sma_window: int = 20,
-) -> List[MarketBreadthObservation]:
+) -> list[MarketBreadthObservation]:
     """Compute chronological daily market breadth series across a universe of stocks.
 
     Rules:
@@ -418,7 +418,7 @@ def compute_multi_symbol_breadth_series(
         return []
 
     # Precompute daily returns and SMA20 status for each stock
-    symbol_dates: Dict[str, Dict[date, Tuple[datetime, Optional[float], Optional[bool]]]] = {}
+    symbol_dates: dict[str, dict[date, tuple[datetime, float | None, bool | None]]] = {}
 
     for sym, bars in multi_symbol_bars.items():
         if not bars:
@@ -427,7 +427,7 @@ def compute_multi_symbol_breadth_series(
         returns = calculate_daily_returns(closes)
         smas = calculate_sma(closes, sma_window)
 
-        date_map: Dict[date, Tuple[datetime, Optional[float], Optional[bool]]] = {}
+        date_map: dict[date, tuple[datetime, float | None, bool | None]] = {}
         for idx, bar in enumerate(bars):
             d = bar.timestamp.date()
             ret = returns[idx]
@@ -438,13 +438,13 @@ def compute_multi_symbol_breadth_series(
         symbol_dates[sym] = date_map
 
     # Collect all unique session dates sorted chronologically
-    all_dates = sorted({d for d_map in symbol_dates.values() for d in d_map.keys()})
+    all_dates = sorted({d for d_map in symbol_dates.values() for d in d_map})
 
-    observations: List[MarketBreadthObservation] = []
+    observations: list[MarketBreadthObservation] = []
     for d in all_dates:
-        session_ts: Optional[datetime] = None
-        returns_map: Dict[str, Optional[float]] = {}
-        sma_status_map: Dict[str, bool] = {}
+        session_ts: datetime | None = None
+        returns_map: dict[str, float | None] = {}
+        sma_status_map: dict[str, bool] = {}
 
         for sym, d_map in symbol_dates.items():
             if d in d_map:

@@ -1,25 +1,22 @@
 """Deterministic tests for independent ML baseline reproducibility, temporal alignment, and probability audit (Day 61)."""
 
-from datetime import datetime, timedelta, timezone
 import math
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import List
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from app.core.schemas import MarketOHLCV
 from app.history.reproducibility import (
-    BaselineReproducibilityReport,
-    BaselineReproducibilityStatus,
-    CANONICAL_LOOKBACK_DAYS,
     CANONICAL_TRAIN_CUTOFF_UTC,
-    TemporalAlignmentAudit,
+    BaselineReproducibilityStatus,
     audit_baseline_reproducibility,
     audit_temporal_alignment,
     compute_model_run_metrics,
 )
-from app.market.pipeline import MarketDataPipelineResult, process_market_data
+from app.market.pipeline import process_market_data
 from app.prediction.target import generate_direction_targets
 from app.training.baselines import MajorityClassClassifier
 from app.training.feature_matrix import (
@@ -32,17 +29,15 @@ from app.training.retraining import ModelRetrainer
 from app.training.xgboost_classifier import (
     HAS_XGBOOST,
     XGBoostDirectionClassifier,
-    compute_classification_metrics,
     split_chronological_holdout,
 )
-from tests.test_model_training_artifacts import MockMarketDataProvider
 
 
 def _create_mock_ohlcv_series(
     symbol: str = "BHARTIARTL",
     n_days: int = 120,
-    start_date: datetime = datetime(2025, 1, 1, tzinfo=timezone.utc),
-) -> List[MarketOHLCV]:
+    start_date: datetime = datetime(2025, 1, 1, tzinfo=UTC),
+) -> list[MarketOHLCV]:
     """Generate a sequence of synthetic MarketOHLCV records."""
     records = []
     base_price = 1000.0
@@ -143,7 +138,7 @@ def test_majority_baseline_probability_and_brier():
 
 def test_binary_target_equality_handling():
     """Verify target calculation explicitly maps zero returns (equality) to DOWN (0)."""
-    now = datetime(2025, 1, 1, tzinfo=timezone.utc)
+    now = datetime(2025, 1, 1, tzinfo=UTC)
     bars = [
         MarketOHLCV("TEST", now, 100.0, 105.0, 95.0, 100.0, 1000, source="test"),
         MarketOHLCV("TEST", now + timedelta(days=1), 100.0, 105.0, 95.0, 100.0, 1000, source="test"),  # Equal close -> DOWN

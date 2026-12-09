@@ -13,9 +13,9 @@ Executes on live/cached BHARTIARTL.NS data and generates publication-quality
 closing price and daily return charts saved to data/processed/charts/.
 """
 
+import sys
 from datetime import datetime
 from pathlib import Path
-import sys
 
 # Attempt to configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):

@@ -5,9 +5,10 @@ computes forward return and directional labels according to the canonical target
 enforces strict anti-leakage temporal bounds, and persists immutable actual outcomes.
 """
 
-from datetime import datetime, timedelta, timezone
 import math
-from typing import Any, Dict, List, Optional, Sequence, Union
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.core.schemas import MarketOHLCV
@@ -28,7 +29,7 @@ from app.prediction.target import (
 logger = get_logger(__name__)
 
 
-def parse_session_date(dt_val: Union[str, datetime]) -> datetime.date:
+def parse_session_date(dt_val: str | datetime) -> datetime.date:
     """Extract calendar session date from ISO string or datetime object."""
     if isinstance(dt_val, datetime):
         return dt_val.date()
@@ -49,7 +50,7 @@ class OutcomeVerifier:
     def __init__(
         self,
         repository: PredictionRepository,
-        provider: Optional[BaseMarketDataProvider] = None,
+        provider: BaseMarketDataProvider | None = None,
     ) -> None:
         """Initialize verifier with database repository and optional data provider."""
         self.repository = repository
@@ -57,8 +58,8 @@ class OutcomeVerifier:
 
     def verify_prediction(
         self,
-        prediction: Union[str, Dict[str, Any]],
-        market_bars: Optional[Sequence[MarketOHLCV]] = None,
+        prediction: str | dict[str, Any],
+        market_bars: Sequence[MarketOHLCV] | None = None,
         persist: bool = True,
     ) -> VerificationRecord:
         """Verify an individual prediction against actual market data.
@@ -151,14 +152,14 @@ class OutcomeVerifier:
             )
 
         # 4. Acquire and clean market bars
-        bars: List[MarketOHLCV] = []
+        bars: list[MarketOHLCV] = []
         if market_bars is not None:
             bars = list(market_bars)
         else:
             try:
                 # Fetch window around reference date plus forward cushion for target session
-                start_dt = datetime(ref_date.year, ref_date.month, ref_date.day, tzinfo=timezone.utc) - timedelta(days=7)
-                end_dt = datetime.now(timezone.utc) + timedelta(days=1)
+                start_dt = datetime(ref_date.year, ref_date.month, ref_date.day, tzinfo=UTC) - timedelta(days=7)
+                end_dt = datetime.now(UTC) + timedelta(days=1)
                 raw_bars = self.provider.fetch_historical_ohlcv(symbol, start_date=start_dt, end_date=end_dt)
                 cleaned = clean_market_data(raw_bars)
                 bars = cleaned.cleaned_records
@@ -187,7 +188,7 @@ class OutcomeVerifier:
         bars.sort(key=lambda b: b.timestamp)
 
         # 5. Locate reference session t
-        ref_idx: Optional[int] = None
+        ref_idx: int | None = None
         for i, b in enumerate(bars):
             if parse_session_date(b.timestamp) == ref_date:
                 ref_idx = i
@@ -259,7 +260,7 @@ class OutcomeVerifier:
             actual_close=target_close,
             reference_close=ref_close,
             source=target_bar.source,
-            recorded_at=datetime.now(timezone.utc).isoformat(),
+            recorded_at=datetime.now(UTC).isoformat(),
         )
 
         # 9. Persist outcome if requested
@@ -303,10 +304,10 @@ class OutcomeVerifier:
 
     def verify_all_pending(
         self,
-        symbol: Optional[str] = None,
-        market_bars_by_symbol: Optional[Dict[str, Sequence[MarketOHLCV]]] = None,
+        symbol: str | None = None,
+        market_bars_by_symbol: dict[str, Sequence[MarketOHLCV]] | None = None,
         persist: bool = True,
-    ) -> List[VerificationRecord]:
+    ) -> list[VerificationRecord]:
         """Verify all eligible predictions that currently lack an actuals record.
 
         Args:
@@ -323,7 +324,7 @@ class OutcomeVerifier:
             limit=10000,
         )
 
-        results: List[VerificationRecord] = []
+        results: list[VerificationRecord] = []
         for pred in pending_preds:
             sym = pred["symbol"]
             bars = None

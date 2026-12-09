@@ -6,8 +6,8 @@ Verifies audit summary metrics, deduplication checks, and chronological sorting
 against real market observations for BHARTIARTL.NS.
 """
 
-from datetime import datetime
 import sys
+from datetime import datetime
 from pathlib import Path
 
 # Add project root to sys.path

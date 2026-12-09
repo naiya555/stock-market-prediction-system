@@ -4,9 +4,8 @@ Exposes normalized official RBI policy announcements, SEBI circulars, and market
 events with point-in-time filtering and deduplication.
 """
 
-from datetime import datetime
 import logging
-from typing import List, Optional
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, Query, status
 
@@ -14,7 +13,7 @@ from app.api.dependencies import get_event_providers
 from app.api.schemas import EventItemResponse, EventsResponse
 from app.events.cleaner import deduplicate_events
 from app.events.providers.base import BaseEventProvider
-from app.events.schemas import EventCategory, MacroEvent
+from app.events.schemas import MacroEvent
 
 logger = logging.getLogger(__name__)
 
@@ -32,19 +31,19 @@ router = APIRouter()
     ),
 )
 def get_events(
-    category: Optional[str] = Query(
+    category: str | None = Query(
         None,
         description="Filter by EventCategory (e.g. 'monetary_policy', 'regulatory')",
     ),
-    source: Optional[str] = Query(
+    source: str | None = Query(
         None,
         description="Filter by provider source name substring (e.g. 'rbi', 'sebi')",
     ),
-    start_date: Optional[datetime] = Query(
+    start_date: datetime | None = Query(
         None,
         description="Filter events published on or after this timestamp",
     ),
-    end_date: Optional[datetime] = Query(
+    end_date: datetime | None = Query(
         None,
         description="Filter events published on or before this timestamp",
     ),
@@ -54,11 +53,11 @@ def get_events(
         le=100,
         description="Maximum number of events to return (1-100)",
     ),
-    providers: List[BaseEventProvider] = Depends(get_event_providers),
+    providers: list[BaseEventProvider] = Depends(get_event_providers),
 ) -> EventsResponse:
     """Acquire events across active providers, deduplicate, filter, and return structured items."""
-    raw_events: List[MacroEvent] = []
-    queried_providers: List[str] = []
+    raw_events: list[MacroEvent] = []
+    queried_providers: list[str] = []
 
     clean_source = source.strip().lower() if source else None
     clean_cat = category.strip().lower() if category else None
@@ -98,7 +97,7 @@ def get_events(
     # Bounded slicing
     selected = filtered_events[:limit]
 
-    items: List[EventItemResponse] = []
+    items: list[EventItemResponse] = []
     for ev in selected:
         items.append(
             EventItemResponse(

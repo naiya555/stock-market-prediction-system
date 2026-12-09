@@ -5,10 +5,11 @@ anti-fabrication guarantees, parses and validates JSON outputs against canonical
 and strictly separates qualitative text reasoning from quantitative ML authority.
 """
 
-from datetime import datetime, timezone
 import json
 import re
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Sequence
+from datetime import UTC, datetime
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.core.schemas import ValidationError
@@ -18,7 +19,6 @@ from app.llm.client import (
     LLMClientError,
     LLMError,
     LLMModelUnavailableError,
-    LLMResponseError,
     OllamaLLMClient,
 )
 from app.llm.prompts import (
@@ -40,23 +40,20 @@ logger = get_logger(__name__)
 
 class LLMServiceError(LLMError):
     """Base exception for LLM service orchestration failures."""
-    pass
 
 
 class LLMParseError(LLMServiceError):
     """Raised when LLM output cannot be parsed into the required structured format."""
-    pass
 
 
 class LLMValidationError(LLMServiceError):
     """Raised when parsed structured data violates schema validation rules."""
-    pass
 
 
 MAX_LLM_COMPLETION_CHARS = 100_000
 
 
-def _extract_json_object(raw_text: str, max_chars: int = MAX_LLM_COMPLETION_CHARS) -> Dict[str, Any]:
+def _extract_json_object(raw_text: str, max_chars: int = MAX_LLM_COMPLETION_CHARS) -> dict[str, Any]:
     """Extract and parse a JSON object from raw model output.
 
     Handles leading/trailing whitespace, markdown code blocks (```json ... ```),
@@ -101,7 +98,7 @@ def _extract_json_object(raw_text: str, max_chars: int = MAX_LLM_COMPLETION_CHAR
 class LLMService:
     """Service layer orchestrating Role A context extraction and Role B qualitative reasoning."""
 
-    def __init__(self, client: Optional[BaseLLMClient] = None) -> None:
+    def __init__(self, client: BaseLLMClient | None = None) -> None:
         """Initialize LLM service with the specified client backend."""
         self._client: BaseLLMClient = client or OllamaLLMClient()
 
@@ -112,8 +109,8 @@ class LLMService:
 
     def extract_context(
         self,
-        articles: Sequence[Union[NewsArticle, Dict[str, Any]]],
-        events: Optional[Sequence[Union[MacroEvent, Dict[str, Any]]]] = None,
+        articles: Sequence[NewsArticle | dict[str, Any]],
+        events: Sequence[MacroEvent | dict[str, Any]] | None = None,
     ) -> LLMContextExtraction:
         """Extract structured entities, factors, and sector exposures from qualitative sources.
 
@@ -140,7 +137,7 @@ class LLMService:
                 source_references=(),
                 uncertainty_notes="No source articles or events provided for point-in-time extraction.",
                 model_version=self._client.model_name,
-                extracted_at=datetime.now(timezone.utc),
+                extracted_at=datetime.now(UTC),
             )
 
         system_instruction, user_prompt = build_context_extraction_prompt(articles, events)
@@ -169,7 +166,7 @@ class LLMService:
                 source_references=parsed_data.get("source_references", ()),
                 uncertainty_notes=parsed_data.get("uncertainty_notes"),
                 model_version=self._client.model_name,
-                extracted_at=datetime.now(timezone.utc),
+                extracted_at=datetime.now(UTC),
                 raw_response=raw_response,
             )
         except ValidationError as e:
@@ -178,9 +175,9 @@ class LLMService:
     def generate_qualitative_reasoning(
         self,
         symbol: str,
-        articles: Sequence[Union[NewsArticle, Dict[str, Any]]],
-        events: Optional[Sequence[Union[MacroEvent, Dict[str, Any]]]] = None,
-        context_summary: Optional[str] = None,
+        articles: Sequence[NewsArticle | dict[str, Any]],
+        events: Sequence[MacroEvent | dict[str, Any]] | None = None,
+        context_summary: str | None = None,
     ) -> LLMReasoningResult:
         """Perform qualitative directional reasoning and risk synthesis for an equity symbol.
 
@@ -202,7 +199,7 @@ class LLMService:
             raise LLMValidationError("symbol cannot be empty")
 
         clean_sym = symbol.strip().upper()
-        if clean_sym.endswith(".NS") or clean_sym.endswith(".BO"):
+        if clean_sym.endswith((".NS", ".BO")):
             clean_sym = clean_sym.rsplit(".", 1)[0]
 
         # Fast-path for completely empty qualitative context:
@@ -218,7 +215,7 @@ class LLMService:
                 source_references=(),
                 confidence_assessment="LOW",
                 model_version=self._client.model_name,
-                generated_at=datetime.now(timezone.utc),
+                generated_at=datetime.now(UTC),
             )
 
         system_instruction, user_prompt = build_qualitative_reasoning_prompt(
@@ -269,7 +266,7 @@ class LLMService:
                 source_references=parsed_data.get("source_references", ()),
                 confidence_assessment=str(parsed_data.get("confidence_assessment", "LOW")),
                 model_version=self._client.model_name,
-                generated_at=datetime.now(timezone.utc),
+                generated_at=datetime.now(UTC),
                 raw_response=raw_response,
             )
         except ValidationError as e:
@@ -278,12 +275,12 @@ class LLMService:
     def explain_prediction(
         self,
         symbol: str,
-        articles: Sequence[Union[NewsArticle, Dict[str, Any]]],
-        events: Optional[Sequence[Union[MacroEvent, Dict[str, Any]]]] = None,
-        cutoff_time: Optional[datetime] = None,
-        quantitative_direction: Optional[str] = None,
-        quantitative_probability: Optional[float] = None,
-        quantitative_probability_down: Optional[float] = None,
+        articles: Sequence[NewsArticle | dict[str, Any]],
+        events: Sequence[MacroEvent | dict[str, Any]] | None = None,
+        cutoff_time: datetime | None = None,
+        quantitative_direction: str | None = None,
+        quantitative_probability: float | None = None,
+        quantitative_probability_down: float | None = None,
         max_articles: int = 10,
         max_events: int = 10,
     ) -> LLMExplanationResult:
@@ -307,7 +304,7 @@ class LLMService:
             Validated LLMExplanationResult.
         """
         clean_sym = symbol.strip().upper() if symbol else "UNKNOWN"
-        if clean_sym.endswith(".NS") or clean_sym.endswith(".BO"):
+        if clean_sym.endswith((".NS", ".BO")):
             clean_sym = clean_sym.rsplit(".", 1)[0]
 
         # 1. Check if LLM client is disabled
@@ -315,7 +312,7 @@ class LLMService:
             return LLMExplanationResult.disabled(symbol=clean_sym, model=self._client.model_name)
 
         # 2. Point-in-time filtering & bounding
-        filtered_articles: List[Union[NewsArticle, Dict[str, Any]]] = []
+        filtered_articles: list[NewsArticle | dict[str, Any]] = []
         for art in articles or []:
             if cutoff_time is not None:
                 pub = getattr(art, "published_at", None)
@@ -325,20 +322,20 @@ class LLMService:
                         pub = pub_val
                     elif isinstance(pub_val, str):
                         try:
-                            pub = datetime.fromisoformat(pub_val.replace("Z", "+00:00"))
+                            pub = datetime.fromisoformat(pub_val)
                         except ValueError:
                             pub = None
                 if pub is not None:
                     # Align timezones
                     if pub.tzinfo is None and cutoff_time.tzinfo is not None:
-                        pub = pub.replace(tzinfo=timezone.utc)
+                        pub = pub.replace(tzinfo=UTC)
                     elif pub.tzinfo is not None and cutoff_time.tzinfo is None:
-                        cutoff_time = cutoff_time.replace(tzinfo=timezone.utc)
+                        cutoff_time = cutoff_time.replace(tzinfo=UTC)
                     if pub > cutoff_time:
                         continue
             filtered_articles.append(art)
 
-        filtered_events: List[Union[MacroEvent, Dict[str, Any]]] = []
+        filtered_events: list[MacroEvent | dict[str, Any]] = []
         for ev in events or []:
             if cutoff_time is not None:
                 pub = getattr(ev, "published_at", None)
@@ -348,14 +345,14 @@ class LLMService:
                         pub = pub_val
                     elif isinstance(pub_val, str):
                         try:
-                            pub = datetime.fromisoformat(pub_val.replace("Z", "+00:00"))
+                            pub = datetime.fromisoformat(pub_val)
                         except ValueError:
                             pub = None
                 if pub is not None:
                     if pub.tzinfo is None and cutoff_time.tzinfo is not None:
-                        pub = pub.replace(tzinfo=timezone.utc)
+                        pub = pub.replace(tzinfo=UTC)
                     elif pub.tzinfo is not None and cutoff_time.tzinfo is None:
-                        cutoff_time = cutoff_time.replace(tzinfo=timezone.utc)
+                        cutoff_time = cutoff_time.replace(tzinfo=UTC)
                     if pub > cutoff_time:
                         continue
             filtered_events.append(ev)
@@ -464,7 +461,7 @@ class LLMService:
             supporting_evidence=verified_evidence,
             limitations=tuple(limitations_list),
             model=self._client.model_name,
-            generated_at=datetime.now(timezone.utc).isoformat(),
+            generated_at=datetime.now(UTC).isoformat(),
             symbol=clean_sym,
             direction=str(direction).strip().upper() if direction else None,
             confidence=confidence if confidence in ("LOW", "MEDIUM", "HIGH") else "LOW",
@@ -474,8 +471,8 @@ class LLMService:
 
 def _validate_supporting_evidence(
     raw_evidence: Any,
-    known_provenance: Dict[str, str],
-) -> Tuple[Tuple[str, ...], Tuple[str, ...]]:
+    known_provenance: dict[str, str],
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
     """Validate supporting evidence items strictly against supplied source records.
 
     Enforces token-aware, boundary-aware citation matching:
@@ -503,15 +500,13 @@ def _validate_supporting_evidence(
         return (), ("Supporting evidence could not be matched against verified sources (empty provenance).",)
 
     # Separate known bracket tags and exact source IDs (excluding generic publishers/headlines)
-    known_tags = {k.strip().lower() for k in known_provenance.keys() if k.strip().startswith("[")}
+    known_tags = {k.strip().lower() for k in known_provenance if k.strip().startswith("[")}
     known_ids = {
         k.strip().lower()
-        for k in known_provenance.keys()
+        for k in known_provenance
         if not k.strip().startswith("[")
         and (
-            k.startswith("art")
-            or k.startswith("ev")
-            or (len(k.split()) == 1 and ("_" in k or "-" in k or any(c.isdigit() for c in k)))
+            k.startswith(("art", "ev")) or len(k.split()) == 1 and ("_" in k or "-" in k or any(c.isdigit() for c in k))
         )
     }
 
@@ -520,8 +515,8 @@ def _validate_supporting_evidence(
     # Catch any bracketed citation candidate to reject fabricated non-standard tags (e.g. [Article 5], [Report 1])
     bracket_candidate_pattern = re.compile(r"\[([a-zA-Z_]+)\s*(\w*)\]")
 
-    verified: List[str] = []
-    unverified_notes: List[str] = []
+    verified: list[str] = []
+    unverified_notes: list[str] = []
 
     for item in items:
         item_lower = item.lower()
@@ -538,9 +533,9 @@ def _validate_supporting_evidence(
                 and b_short not in known_tags
                 and b_bare not in known_tags
                 and b_type.lower() not in ("source_context_start", "source_context_end", "system_instruction_start", "system_instruction_end")
+                and (b_val or b_type.lower() in ("news", "event", "n", "e", "article", "report", "source", "cite"))
             ):
-                if b_val or b_type.lower() in ("news", "event", "n", "e", "article", "report", "source", "cite"):
-                    unrecognized_brackets.append(f"[{b_type}{(' ' + b_val) if b_val else ''}]")
+                unrecognized_brackets.append(f"[{b_type}{(' ' + b_val) if b_val else ''}]")
 
         if unrecognized_brackets:
             unverified_notes.append(

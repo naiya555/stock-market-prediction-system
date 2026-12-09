@@ -11,15 +11,12 @@ Verifies:
 7. Sanity of uncalibrated probability signals and historical price quote distinction.
 """
 
-from pathlib import Path
 import re
-from unittest.mock import MagicMock, patch
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from app.api.app import app
-from app.prediction.contract import PredictionRequest, PredictionResult, PredictionStatus
 
 
 @pytest.fixture

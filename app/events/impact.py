@@ -7,12 +7,12 @@ pre- and post-event realized volatilities, and benchmark-relative excess returns
 without making causal assertions or introducing forward look-ahead leakage.
 """
 
-from dataclasses import asdict, dataclass
-from datetime import date, datetime
 import math
 import statistics
-from typing import Any, Dict, List, Optional, Sequence, Set, Tuple
-from zoneinfo import ZoneInfo
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from datetime import date
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.core.schemas import MarketOHLCV
@@ -36,22 +36,22 @@ class EventImpactMeasurement:
     symbol: str
     session_date: date
     session_phase: SessionPhase
-    session_open: Optional[float]
-    session_close: Optional[float]
-    prior_close: Optional[float]
-    same_day_return: Optional[float]
-    forward_return_1d: Optional[float]
-    forward_return_3d: Optional[float]
-    forward_return_5d: Optional[float]
-    pre_event_volatility_5d: Optional[float]
-    post_event_volatility_5d: Optional[float]
-    benchmark_symbol: Optional[str] = None
-    benchmark_forward_return_1d: Optional[float] = None
-    relative_forward_return_1d: Optional[float] = None
+    session_open: float | None
+    session_close: float | None
+    prior_close: float | None
+    same_day_return: float | None
+    forward_return_1d: float | None
+    forward_return_3d: float | None
+    forward_return_5d: float | None
+    pre_event_volatility_5d: float | None
+    post_event_volatility_5d: float | None
+    benchmark_symbol: str | None = None
+    benchmark_forward_return_1d: float | None = None
+    relative_forward_return_1d: float | None = None
     status: str = "MEASURED"
-    exclusion_reason: Optional[str] = None
+    exclusion_reason: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert impact measurement record to flat dictionary."""
         return {
             "event_id": self.event_id,
@@ -83,17 +83,17 @@ class AggregateImpactSummary:
     total_events: int
     eligible_events: int
     completed_outcomes_1d: int
-    mean_return_1d: Optional[float]
-    median_return_1d: Optional[float]
-    std_return_1d: Optional[float]
+    mean_return_1d: float | None
+    median_return_1d: float | None
+    std_return_1d: float | None
     completed_outcomes_5d: int
-    mean_return_5d: Optional[float]
-    mean_pre_volatility_5d: Optional[float]
-    mean_post_volatility_5d: Optional[float]
+    mean_return_5d: float | None
+    mean_pre_volatility_5d: float | None
+    mean_post_volatility_5d: float | None
     incomplete_or_unavailable_count: int
     disclaimer: str = NON_CAUSAL_DISCLAIMER
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert aggregate summary to flat dictionary."""
         return asdict(self)
 
@@ -112,8 +112,8 @@ class EventImpactAnalyzer:
         self,
         aligned_event: AlignedEventSession,
         market_bars: Sequence[MarketOHLCV],
-        benchmark_bars: Optional[Sequence[MarketOHLCV]] = None,
-        benchmark_symbol: Optional[str] = None,
+        benchmark_bars: Sequence[MarketOHLCV] | None = None,
+        benchmark_symbol: str | None = None,
     ) -> EventImpactMeasurement:
         """Calculate subsequent returns and realized volatility for an aligned event.
 
@@ -172,14 +172,14 @@ class EventImpactAnalyzer:
             return isinstance(val, (int, float)) and not isinstance(val, bool) and math.isfinite(val) and val > 0.0
 
         # Sort and deduplicate market bars by session date (retaining latest bar per date)
-        date_to_bar: Dict[date, MarketOHLCV] = {}
+        date_to_bar: dict[date, MarketOHLCV] = {}
         for b in sorted(market_bars, key=lambda x: x.timestamp):
             date_to_bar[self._resolve_bar_date(b)] = b
         sorted_bars = [date_to_bar[d] for d in sorted(date_to_bar.keys())]
         symbol = sorted_bars[0].symbol
 
         # Find target session bar index
-        target_idx: Optional[int] = None
+        target_idx: int | None = None
         for i, bar in enumerate(sorted_bars):
             if self._resolve_bar_date(bar) == target_date:
                 target_idx = i
@@ -209,8 +209,8 @@ class EventImpactAnalyzer:
         curr_close = curr_bar.close if _is_valid_px(curr_bar.close) else None
 
         # Prior session close & same-day return
-        prior_close: Optional[float] = None
-        same_day_ret: Optional[float] = None
+        prior_close: float | None = None
+        same_day_ret: float | None = None
         if target_idx > 0:
             p_close = sorted_bars[target_idx - 1].close
             if _is_valid_px(p_close) and curr_close is not None:
@@ -219,9 +219,9 @@ class EventImpactAnalyzer:
 
         # Forward multi-session returns (1d, 3d, 5d)
         n_bars = len(sorted_bars)
-        fwd_1d: Optional[float] = None
-        fwd_3d: Optional[float] = None
-        fwd_5d: Optional[float] = None
+        fwd_1d: float | None = None
+        fwd_3d: float | None = None
+        fwd_5d: float | None = None
 
         if curr_close is not None:
             if target_idx + 1 < n_bars:
@@ -241,9 +241,9 @@ class EventImpactAnalyzer:
 
         # Pre-event realized volatility (5 sessions prior: [target_idx - 5 ... target_idx - 1])
         # Invariant: strictly ends before target_idx to prevent event-day price leakage
-        pre_vol_5d: Optional[float] = None
+        pre_vol_5d: float | None = None
         if target_idx >= 5:
-            pre_returns: List[float] = []
+            pre_returns: list[float] = []
             valid_pre = True
             for k in range(target_idx - 4, target_idx):
                 p0 = sorted_bars[k - 1].close
@@ -257,9 +257,9 @@ class EventImpactAnalyzer:
                 pre_vol_5d = round(raw_stdev, 6) if raw_stdev is not None else None
 
         # Post-event realized volatility (5 sessions after: [target_idx + 1 ... target_idx + 5])
-        post_vol_5d: Optional[float] = None
+        post_vol_5d: float | None = None
         if target_idx + 5 < n_bars and curr_close is not None:
-            post_returns: List[float] = []
+            post_returns: list[float] = []
             valid_post = True
             for k in range(target_idx + 1, target_idx + 6):
                 p0 = sorted_bars[k - 1].close
@@ -273,15 +273,15 @@ class EventImpactAnalyzer:
                 post_vol_5d = round(raw_stdev, 6) if raw_stdev is not None else None
 
         # Benchmark excess return
-        bench_fwd_1d: Optional[float] = None
-        rel_fwd_1d: Optional[float] = None
+        bench_fwd_1d: float | None = None
+        rel_fwd_1d: float | None = None
         if benchmark_bars:
-            b_date_to_bar: Dict[date, MarketOHLCV] = {}
+            b_date_to_bar: dict[date, MarketOHLCV] = {}
             for b in sorted(benchmark_bars, key=lambda x: x.timestamp):
                 b_date_to_bar[self._resolve_bar_date(b)] = b
             sorted_bench = [b_date_to_bar[d] for d in sorted(b_date_to_bar.keys())]
 
-            b_idx: Optional[int] = None
+            b_idx: int | None = None
             for idx, b in enumerate(sorted_bench):
                 if self._resolve_bar_date(b) == target_date:
                     b_idx = idx
@@ -301,7 +301,7 @@ class EventImpactAnalyzer:
 
         # Status and exclusion details
         status = "MEASURED"
-        exclusion_reasons: List[str] = []
+        exclusion_reasons: list[str] = []
 
         if fwd_1d is None:
             status = "INCOMPLETE_OUTCOME_WINDOW"
@@ -342,10 +342,10 @@ class EventImpactAnalyzer:
         self,
         aligned_events: Sequence[AlignedEventSession],
         market_bars: Sequence[MarketOHLCV],
-        benchmark_bars: Optional[Sequence[MarketOHLCV]] = None,
-        benchmark_symbol: Optional[str] = None,
+        benchmark_bars: Sequence[MarketOHLCV] | None = None,
+        benchmark_symbol: str | None = None,
         deduplicate: bool = True,
-    ) -> Tuple[List[EventImpactMeasurement], AggregateImpactSummary]:
+    ) -> tuple[list[EventImpactMeasurement], AggregateImpactSummary]:
         """Analyze a collection of aligned events, computing individual measurements and aggregate metrics.
 
         Args:
@@ -359,8 +359,8 @@ class EventImpactAnalyzer:
             Tuple of (list_of_measurements, AggregateImpactSummary).
         """
         # Deduplication guard: eliminate duplicate event IDs to prevent multi-counting
-        events_to_process: List[AlignedEventSession] = []
-        seen_ids: Set[str] = set()
+        events_to_process: list[AlignedEventSession] = []
+        seen_ids: set[str] = set()
 
         for a_ev in aligned_events:
             if deduplicate:

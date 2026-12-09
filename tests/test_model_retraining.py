@@ -1,20 +1,18 @@
 """Unit and integration tests for Controlled Model Retraining & Version Tracking (ADR 10)."""
 
-from pathlib import Path
 import shutil
 import tempfile
-from typing import Generator
-import pytest
+from collections.abc import Generator
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from app.database.repository import PredictionRepository
-from app.training.xgboost_classifier import XGBoostConfig, ClassificationMetrics
 from app.training.retraining import (
     ModelReleaseStatus,
     ModelRetrainer,
-    RetrainingResult,
-    ValidationGateResult,
 )
 
 

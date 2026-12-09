@@ -8,8 +8,9 @@ Validates:
 - Input handling (unsorted input, zero/negative prices, timestamp alignment, multi-symbol separation)
 """
 
-from datetime import datetime, timezone
 import math
+from datetime import UTC, datetime
+
 import pytest
 
 from app.core.schemas import MarketOHLCV
@@ -38,7 +39,7 @@ def _make_bar(
     l = min(low, open_, close)
     return MarketOHLCV(
         symbol=symbol,
-        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=UTC),
         open=open_,
         high=h,
         low=l,

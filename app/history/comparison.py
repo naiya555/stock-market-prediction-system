@@ -9,10 +9,11 @@ Adheres strictly to:
 - ADR 10: Controlled, gated evaluation without automated retraining loops.
 """
 
-from dataclasses import asdict, dataclass, field
 import json
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from typing import Any
 
 from app.database.repository import PredictionRepository
 from app.history.evaluator import PredictionEvaluator
@@ -28,16 +29,16 @@ class ModelPerformanceRow:
     pending_sessions: int
     correct_predictions: int
     incorrect_predictions: int
-    directional_accuracy: Optional[float]
-    precision_up: Optional[float]
-    recall_up: Optional[float]
-    f1_up: Optional[float]
-    precision_down: Optional[float]
-    recall_down: Optional[float]
-    f1_down: Optional[float]
-    brier_score: Optional[float]
+    directional_accuracy: float | None
+    precision_up: float | None
+    recall_up: float | None
+    f1_up: float | None
+    precision_down: float | None
+    recall_down: float | None
+    f1_down: float | None
+    brier_score: float | None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert row to serializable dictionary."""
         return asdict(self)
 
@@ -50,19 +51,19 @@ class PairwiseComparison:
     model_b: str
     matched_sessions: int
     agreement_count: int
-    agreement_rate: Optional[float]
-    agreement_accuracy: Optional[float]
+    agreement_rate: float | None
+    agreement_accuracy: float | None
     divergence_count: int
-    divergence_rate: Optional[float]
-    divergence_accuracy_a: Optional[float]
-    divergence_accuracy_b: Optional[float]
+    divergence_rate: float | None
+    divergence_accuracy_a: float | None
+    divergence_accuracy_b: float | None
     model_a_superior_count: int  # A correct, B incorrect
     model_b_superior_count: int  # B correct, A incorrect
     both_correct_count: int
     both_incorrect_count: int
-    accuracy_delta: Optional[float]  # Accuracy(A) - Accuracy(B)
+    accuracy_delta: float | None  # Accuracy(A) - Accuracy(B)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert comparison to serializable dictionary."""
         return asdict(self)
 
@@ -71,12 +72,12 @@ class PairwiseComparison:
 class ComparativeEvaluationReport:
     """Comprehensive comparative evaluation report across models."""
 
-    symbol: Optional[str]
+    symbol: str | None
     total_records_analyzed: int
-    models: List[ModelPerformanceRow]
-    pairwise_comparisons: List[PairwiseComparison]
-    ensemble_lift_over_ml: Optional[float]
-    ensemble_lift_over_llm: Optional[float]
+    models: list[ModelPerformanceRow]
+    pairwise_comparisons: list[PairwiseComparison]
+    ensemble_lift_over_ml: float | None
+    ensemble_lift_over_llm: float | None
     disclaimer: str = (
         "Model comparison metrics evaluate binary next-session directional forecasts (UP vs DOWN) "
         "strictly across completed, verified market outcomes. Brier scores measure probability calibration "
@@ -84,7 +85,7 @@ class ComparativeEvaluationReport:
         "performance and does not guarantee future financial market profitability or risk immunity."
     )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert report to dictionary."""
         return {
             "symbol": self.symbol,
@@ -148,13 +149,13 @@ class ComparativeEvaluationReport:
 class ModelComparator:
     """Compares Python ML, LLM reasoning, and Combined Ensemble models."""
 
-    def __init__(self, repository: Optional[PredictionRepository] = None) -> None:
+    def __init__(self, repository: PredictionRepository | None = None) -> None:
         """Initialize comparator with optional database repository."""
         self.repository = repository
 
     def compare_from_repository(
         self,
-        symbol: Optional[str] = None,
+        symbol: str | None = None,
         min_verified: int = 1,
     ) -> ComparativeEvaluationReport:
         """Fetch all joined prediction/actual records and compute comparative report."""
@@ -170,8 +171,8 @@ class ModelComparator:
 
     @staticmethod
     def compare_records(
-        records: Sequence[Dict[str, Any]],
-        symbol: Optional[str] = None,
+        records: Sequence[dict[str, Any]],
+        symbol: str | None = None,
         min_verified: int = 1,
     ) -> ComparativeEvaluationReport:
         """Compute comparative performance report from prediction records.
@@ -181,11 +182,11 @@ class ModelComparator:
         """
         # Step 1: Collect canonical unified items per model
         # A record maps to model_name -> list of prediction dicts
-        by_model_items: Dict[str, List[Dict[str, Any]]] = {}
+        by_model_items: dict[str, list[dict[str, Any]]] = {}
 
         # Session map: session_key -> dict of model_name -> prediction dict
         # session_key is (symbol, target_date or latest_input_timestamp)
-        sessions: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]] = {}
+        sessions: dict[tuple[str, str], dict[str, dict[str, Any]]] = {}
 
         for r in records:
             m_name = str(r.get("model_name", "unknown")).lower()
@@ -260,13 +261,13 @@ class ModelComparator:
                             by_model_items.setdefault("llm", []).append(virtual_llm)
 
         # Step 2: Compute individual model performance rows
-        model_rows: List[ModelPerformanceRow] = []
+        model_rows: list[ModelPerformanceRow] = []
         for m_name in sorted(by_model_items.keys()):
             m_recs = by_model_items[m_name]
             metrics = PredictionEvaluator.compute_metrics(m_recs)
 
             # Compute Brier score over verified sessions with probability_up
-            brier_sq_errors: List[float] = []
+            brier_sq_errors: list[float] = []
             for r in m_recs:
                 if r.get("actual_label") is not None and r.get("probability_up") is not None:
                     try:
@@ -299,7 +300,7 @@ class ModelComparator:
             )
 
         # Step 3: Compute Pairwise Comparisons on Matched Sessions
-        pairwise_list: List[PairwiseComparison] = []
+        pairwise_list: list[PairwiseComparison] = []
         model_names = [m.model_name for m in model_rows]
 
         for i in range(len(model_names)):
@@ -324,9 +325,8 @@ class ModelComparator:
                 ens_lift_ml = round(ensemble_row.directional_accuracy - primary_ml.directional_accuracy, 4)
 
         ens_lift_llm = None
-        if ensemble_row and ensemble_row.directional_accuracy is not None and llm_row:
-            if llm_row.directional_accuracy is not None:
-                ens_lift_llm = round(ensemble_row.directional_accuracy - llm_row.directional_accuracy, 4)
+        if ensemble_row and ensemble_row.directional_accuracy is not None and llm_row and llm_row.directional_accuracy is not None:
+            ens_lift_llm = round(ensemble_row.directional_accuracy - llm_row.directional_accuracy, 4)
 
         return ComparativeEvaluationReport(
             symbol=symbol,
@@ -339,7 +339,7 @@ class ModelComparator:
 
     @staticmethod
     def _compute_pairwise(
-        sessions: Dict[Tuple[str, str], Dict[str, Dict[str, Any]]],
+        sessions: dict[tuple[str, str], dict[str, dict[str, Any]]],
         model_a: str,
         model_b: str,
     ) -> PairwiseComparison:
@@ -358,7 +358,7 @@ class ModelComparator:
         corr_a = 0
         corr_b = 0
 
-        for session_key, model_dict in sessions.items():
+        for model_dict in sessions.values():
             if model_a in model_dict and model_b in model_dict:
                 rec_a = model_dict[model_a]
                 rec_b = model_dict[model_b]

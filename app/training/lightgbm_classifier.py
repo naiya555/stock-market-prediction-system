@@ -26,9 +26,10 @@ Architectural Design & Invariants:
    - Uncalibrated probabilities; does not claim financial edge or calibrated odds.
 """
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Union
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -71,7 +72,7 @@ class LightGBMConfig:
     verbose: int = -1
     allow_missing: bool = False
 
-    def to_params_dict(self) -> Dict[str, Any]:
+    def to_params_dict(self) -> dict[str, Any]:
         """Convert configuration to parameter dictionary for lgb.train."""
         return {
             "objective": self.objective,
@@ -89,7 +90,7 @@ class LightGBMConfig:
             "deterministic": True,
         }
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize configuration to a dictionary."""
         return asdict(self)
 
@@ -101,22 +102,22 @@ class LightGBMDirectionClassifier:
     dependencies while maintaining strict schema, seed determinism, and serializability.
     """
 
-    def __init__(self, config: Optional[LightGBMConfig] = None) -> None:
+    def __init__(self, config: LightGBMConfig | None = None) -> None:
         """Initialize classifier with explicit configuration.
 
         Args:
             config: Baseline configuration dataclass (defaults to standard baseline).
         """
         self.config = config or LightGBMConfig()
-        self.booster: Optional[Any] = None
-        self.feature_names: List[str] = []
+        self.booster: Any | None = None
+        self.feature_names: list[str] = []
         self.is_fitted: bool = False
 
     def fit(
         self,
-        X: Union[pd.DataFrame, np.ndarray],
-        y: Union[pd.Series, np.ndarray, Sequence[int]],
-        feature_names: Optional[Sequence[str]] = None,
+        X: pd.DataFrame | np.ndarray,
+        y: pd.Series | np.ndarray | Sequence[int],
+        feature_names: Sequence[str] | None = None,
     ) -> "LightGBMDirectionClassifier":
         """Fit LightGBM binary classifier on training features and labels.
 
@@ -200,7 +201,7 @@ class LightGBMDirectionClassifier:
         self.is_fitted = True
         return self
 
-    def _prepare_input_matrix(self, X: Union[pd.DataFrame, np.ndarray]) -> np.ndarray:
+    def _prepare_input_matrix(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         """Validate and format input matrix for inference."""
         if not self.is_fitted or self.booster is None:
             raise ValueError("Model is not fitted. Call fit() before predict().")
@@ -229,7 +230,7 @@ class LightGBMDirectionClassifier:
 
         return X_arr
 
-    def predict_proba(self, X: Union[pd.DataFrame, np.ndarray]) -> np.ndarray:
+    def predict_proba(self, X: pd.DataFrame | np.ndarray) -> np.ndarray:
         """Predict class probabilities for input features.
 
         Args:
@@ -245,7 +246,7 @@ class LightGBMDirectionClassifier:
 
     def predict(
         self,
-        X: Union[pd.DataFrame, np.ndarray],
+        X: pd.DataFrame | np.ndarray,
         threshold: float = 0.5,
     ) -> np.ndarray:
         """Predict binary directional classes (0=DOWN, 1=UP).
@@ -263,8 +264,8 @@ class LightGBMDirectionClassifier:
 
     def evaluate(
         self,
-        X: Union[pd.DataFrame, np.ndarray],
-        y: Union[pd.Series, np.ndarray, Sequence[int]],
+        X: pd.DataFrame | np.ndarray,
+        y: pd.Series | np.ndarray | Sequence[int],
         threshold: float = 0.5,
     ) -> ClassificationMetrics:
         """Evaluate model predictions against true labels using canonical metrics.
@@ -281,14 +282,14 @@ class LightGBMDirectionClassifier:
         return compute_classification_metrics(y_true=y, y_pred=y_pred)
 
     @property
-    def feature_importances_(self) -> Dict[str, float]:
+    def feature_importances_(self) -> dict[str, float]:
         """Return feature importance scores (split count) mapped to feature names."""
         if not self.is_fitted or self.booster is None:
             raise ValueError("Model is not fitted. Cannot extract feature importances.")
         importances = self.booster.feature_importance(importance_type="split")
         return {name: float(score) for name, score in zip(self.feature_names, importances)}
 
-    def save_model(self, model_path: Union[str, Path]) -> None:
+    def save_model(self, model_path: str | Path) -> None:
         """Serialize booster model to file."""
         if not self.is_fitted or self.booster is None:
             raise ValueError("Cannot save unfitted model.")
@@ -297,7 +298,7 @@ class LightGBMDirectionClassifier:
         self.booster.save_model(str(p))
         logger.info("Saved LightGBM model to %s", p)
 
-    def load_model(self, model_path: Union[str, Path]) -> "LightGBMDirectionClassifier":
+    def load_model(self, model_path: str | Path) -> "LightGBMDirectionClassifier":
         """Load booster model from file."""
         if not HAS_LIGHTGBM:
             raise ImportError("lightgbm is not installed.")

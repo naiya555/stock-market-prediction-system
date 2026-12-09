@@ -9,10 +9,9 @@ Verifies:
 6. API contract alignment: ensures frontend JavaScript consumes canonical API fields without fabrication.
 """
 
-from pathlib import Path
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from app.api.app import STATIC_DIR, create_app
 

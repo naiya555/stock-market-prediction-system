@@ -4,15 +4,14 @@ Implements BaseNewsProvider using RSS feeds (e.g. Google News RSS for Indian fin
 Normalizes raw RSS item XML elements into canonical NewsArticle records.
 """
 
-from datetime import datetime, timezone
 import email.utils
 import html
-import re
-from typing import Callable, Dict, List, Optional
 import urllib.error
 import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from app.core.logging_config import get_logger, sanitize_log_field
@@ -29,7 +28,7 @@ MAX_RSS_PAYLOAD_BYTES = 5_000_000
 IST = ZoneInfo("Asia/Kolkata")
 
 # Mapping of common NSE symbols to corporate entity names for targeted headline matching
-COMPANY_NAME_MAP: Dict[str, str] = {
+COMPANY_NAME_MAP: dict[str, str] = {
     "BHARTIARTL": "Bharti Airtel",
     "RELIANCE": "Reliance Industries",
     "TCS": "Tata Consultancy Services",
@@ -74,7 +73,7 @@ class RSSNewsProvider(BaseNewsProvider):
         base_url: str = "https://news.google.com/rss/search",
         timeout: float = 10.0,
         user_agent: str = "StockMarketPredictionSystem/1.0",
-        fetcher: Optional[Callable[[str], bytes]] = None,
+        fetcher: Callable[[str], bytes] | None = None,
     ) -> None:
         """Initialize RSS provider.
 
@@ -113,7 +112,7 @@ class RSSNewsProvider(BaseNewsProvider):
     def _build_search_url(self, symbol: str) -> str:
         """Build provider search query URL for an Indian equity or index symbol."""
         clean = symbol.strip().upper()
-        if clean.endswith(".NS") or clean.endswith(".BO"):
+        if clean.endswith((".NS", ".BO")):
             base_sym = clean.rsplit(".", 1)[0]
         else:
             base_sym = clean
@@ -136,8 +135,8 @@ class RSSNewsProvider(BaseNewsProvider):
         self,
         xml_bytes: bytes,
         symbol: str,
-        ingested_at: Optional[datetime] = None,
-    ) -> List[NewsArticle]:
+        ingested_at: datetime | None = None,
+    ) -> list[NewsArticle]:
         """Parse raw RSS XML bytes into canonical NewsArticle records.
 
         Args:
@@ -158,12 +157,12 @@ class RSSNewsProvider(BaseNewsProvider):
             )
 
         clean_symbol = symbol.strip().upper()
-        if clean_symbol.endswith(".NS") or clean_symbol.endswith(".BO"):
+        if clean_symbol.endswith((".NS", ".BO")):
             base_sym = clean_symbol.rsplit(".", 1)[0]
         else:
             base_sym = clean_symbol
 
-        ingestion_time = ingested_at or datetime.now(timezone.utc).astimezone(IST)
+        ingestion_time = ingested_at or datetime.now(UTC).astimezone(IST)
 
         try:
             root = ET.fromstring(xml_bytes)
@@ -176,7 +175,7 @@ class RSSNewsProvider(BaseNewsProvider):
             logger.info("Zero <item> entries found in RSS feed for %s", base_sym)
             return []
 
-        articles: List[NewsArticle] = []
+        articles: list[NewsArticle] = []
         for idx, item in enumerate(items):
             title_elem = item.find("title")
             raw_title = title_elem.text.strip() if title_elem is not None and title_elem.text else ""
@@ -203,13 +202,13 @@ class RSSNewsProvider(BaseNewsProvider):
             # Extract publication timestamp
             pub_date_elem = item.find("pubDate")
             raw_pub_date = pub_date_elem.text.strip() if pub_date_elem is not None and pub_date_elem.text else ""
-            published_dt: Optional[datetime] = None
+            published_dt: datetime | None = None
             if raw_pub_date:
                 try:
                     # RFC 2822 / 822 format (e.g. "Wed, 14 Oct 2026 13:29:00 GMT")
                     dt = email.utils.parsedate_to_datetime(raw_pub_date)
                     if dt.tzinfo is None:
-                        dt = dt.replace(tzinfo=timezone.utc)
+                        dt = dt.replace(tzinfo=UTC)
                     published_dt = dt.astimezone(IST)
                 except Exception as exc:
                     logger.debug("Failed RFC 2822 date parse for '%s': %s", sanitize_log_field(raw_pub_date), exc)
@@ -217,7 +216,7 @@ class RSSNewsProvider(BaseNewsProvider):
                         # Fallback to ISO format
                         dt = datetime.fromisoformat(raw_pub_date)
                         if dt.tzinfo is None:
-                            dt = dt.replace(tzinfo=timezone.utc)
+                            dt = dt.replace(tzinfo=UTC)
                         published_dt = dt.astimezone(IST)
                     except Exception:
                         published_dt = None
@@ -264,10 +263,10 @@ class RSSNewsProvider(BaseNewsProvider):
     def fetch_news(
         self,
         symbol: str,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-    ) -> List[NewsArticle]:
+    ) -> list[NewsArticle]:
         """Fetch and normalize news articles for a symbol.
 
         Args:
@@ -291,7 +290,7 @@ class RSSNewsProvider(BaseNewsProvider):
         articles = self.parse_rss_payload(xml_bytes, symbol)
 
         # Apply optional date filters point-in-time
-        filtered: List[NewsArticle] = []
+        filtered: list[NewsArticle] = []
         for art in articles:
             if start_date is not None and art.published_at < start_date:
                 continue

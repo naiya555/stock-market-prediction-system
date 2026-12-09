@@ -16,13 +16,13 @@ Verifies:
    - Exits successfully for valid offline-only verification when live runtime is unavailable.
 """
 
-from datetime import date, datetime, timezone
 import json
-from pathlib import Path
 import sys
 import time
-from typing import Any, Dict, List, Optional
 import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -47,20 +47,15 @@ from app.llm import (
     LLMDirection,
     LLMReasoningResult,
     LLMService,
-    MockLLMClient,
     OllamaLLMClient,
 )
 from app.news.schemas import NewsArticle
 from app.prediction import (
     EnsembleAgreement,
-    EnsemblePredictionResult,
     EnsembleService,
-    EnsembleWeights,
     PredictionDataQuality,
-    PredictionRequest,
     PredictionResult,
     PredictionStatus,
-    TargetRange,
 )
 
 
@@ -115,7 +110,7 @@ def _make_sample_llm_result(
         source_references=("Mint: Reliance Q3", "Economic Times"),
         confidence_assessment=confidence,
         model_version="gemma3:12b",
-        generated_at=datetime.now(timezone.utc),
+        generated_at=datetime.now(UTC),
     )
 
 
@@ -200,8 +195,8 @@ def verify_stage2_persistence_and_evaluation() -> bool:
     print(f"  [PASS] Saved ensemble prediction '{pred_id}' to SQLite with model_name='ensemble'")
 
     # Verify against realized session close
-    t0 = datetime(2026, 10, 15, 15, 30, tzinfo=timezone.utc)
-    t1 = datetime(2026, 10, 16, 15, 30, tzinfo=timezone.utc)
+    t0 = datetime(2026, 10, 15, 15, 30, tzinfo=UTC)
+    t1 = datetime(2026, 10, 16, 15, 30, tzinfo=UTC)
     bars = [
         MarketOHLCV(symbol="INFY", timestamp=t0, open=1845.0, high=1860.0, low=1840.0, close=1850.0, volume=100000, source="yfinance"),
         MarketOHLCV(symbol="INFY", timestamp=t1, open=1855.0, high=1880.0, low=1850.0, close=1875.0, volume=110000, source="yfinance"),
@@ -225,14 +220,14 @@ def verify_stage2_persistence_and_evaluation() -> bool:
     return True
 
 
-def verify_stage3_live_ollama_synthesis() -> Optional[Dict[str, Any]]:
+def verify_stage3_live_ollama_synthesis() -> dict[str, Any] | None:
     """Check Ollama reachability and execute live multi-agent synthesis if gemma3:12b is active."""
     print("\n" + "=" * 70)
     print("STAGE 3: Live Multi-Agent Synthesis (XGBoost + Gemma 3 12B)")
     print("=" * 70)
 
     ollama_client = OllamaLLMClient(timeout_seconds=90.0)
-    status: Dict[str, Any] = {"reachable": False, "target_model_available": False}
+    status: dict[str, Any] = {"reachable": False, "target_model_available": False}
 
     t0 = time.perf_counter()
     try:
@@ -256,14 +251,14 @@ def verify_stage3_live_ollama_synthesis() -> Optional[Dict[str, Any]]:
         return None
 
     print(f"  Ollama Daemon: REACHABLE ({ollama_client.base_url}, latency {status['latency_ms']}ms)")
-    print(f"  Model gemma3:12b: LOADED")
+    print("  Model gemma3:12b: LOADED")
     print("  Dispatching live multi-agent ensemble synthesis...")
 
     article = NewsArticle(
         headline="Tata Motors reports strong commercial vehicle demand and EV order intake",
         source="Economic Times",
-        published_at=datetime.now(timezone.utc),
-        ingested_at=datetime.now(timezone.utc),
+        published_at=datetime.now(UTC),
+        ingested_at=datetime.now(UTC),
         symbols=("TATAMOTORS",),
         summary="Operating margins expanded 110 bps on favorable product mix.",
     )
@@ -287,7 +282,7 @@ def verify_stage3_live_ollama_synthesis() -> Optional[Dict[str, Any]]:
             atr_value=18.5,
         )
 
-        print(f"  [LIVE PASS] Multi-Agent Synthesis Complete:")
+        print("  [LIVE PASS] Multi-Agent Synthesis Complete:")
         print(f"    - Combined Direction:  {ensemble_res.combined_direction}")
         print(f"    - Combined P(UP):      {ensemble_res.combined_probability_up:.1%}")
         print(f"    - Agreement Status:    {ensemble_res.agreement_status.value}")
@@ -314,7 +309,7 @@ def main() -> int:
     """Run full Day 32 verification."""
     setup_logging()
     print("Starting Day 32 Multi-Agent Ensemble Layer Verification...")
-    print(f"Verification Timestamp: {datetime.now(timezone.utc).isoformat()}")
+    print(f"Verification Timestamp: {datetime.now(UTC).isoformat()}")
 
     # 1. Offline tests
     s1_ok = verify_stage1_offline_synthesis()

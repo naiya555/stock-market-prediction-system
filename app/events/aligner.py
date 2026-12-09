@@ -6,18 +6,18 @@ prevents look-ahead bias across session close, preserves original timestamps int
 and handles non-trading days, weekends, holidays, and date-only publications conservatively.
 """
 
-from dataclasses import asdict, dataclass
-from datetime import date, datetime, time, timezone
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import date, datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional, Sequence
-from zoneinfo import ZoneInfo
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.events.calendar import (
-    BaseTradingCalendar,
     IST,
     MARKET_CLOSE_TIME,
     MARKET_OPEN_TIME,
+    BaseTradingCalendar,
 )
 from app.events.schemas import MacroEvent
 
@@ -47,17 +47,17 @@ class AlignedEventSession:
 
     event_id: str
     event: MacroEvent
-    session_date: Optional[date]
-    session_phase: Optional[SessionPhase]
-    event_timestamp_ist: Optional[datetime]
+    session_date: date | None
+    session_phase: SessionPhase | None
+    event_timestamp_ist: datetime | None
     is_eligible_for_session_open: bool
     is_eligible_for_session_close: bool
     status: AlignmentStatus
-    effective_session_date: Optional[date] = None
+    effective_session_date: date | None = None
     is_effective_future: bool = False
-    details: Optional[str] = None
+    details: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert aligned event record to flat dictionary."""
         return {
             "event_id": self.event_id,
@@ -152,7 +152,7 @@ class EventSessionAligner:
 
         # Check effective date relationship
         is_eff_future = False
-        eff_session_date: Optional[date] = None
+        eff_session_date: date | None = None
         if event.effective_at is not None:
             eff_ist = event.effective_at.astimezone(IST)
             eff_date = eff_ist.date()
@@ -285,6 +285,6 @@ class EventSessionAligner:
     def align_events(
         self,
         events: Sequence[MacroEvent],
-    ) -> List[AlignedEventSession]:
+    ) -> list[AlignedEventSession]:
         """Align a collection of MacroEvent records chronologically."""
         return [self.align_event(e) for e in events]

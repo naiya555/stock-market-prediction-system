@@ -20,9 +20,9 @@ Validates:
    - Automatic cleanup of verification artifacts to maintain repository invariants.
 """
 
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
 import sys
+from datetime import datetime
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -39,16 +39,11 @@ if str(project_root) not in sys.path:
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.prediction.contract import (
     PredictionRequest,
-    PredictionResult,
     PredictionStatus,
 )
 from app.prediction.service import (
     PredictionService,
     train_and_persist_baseline_model,
-)
-from app.training.feature_matrix import (
-    FEATURE_COLUMNS,
-    FORBIDDEN_FEATURE_PATTERNS,
 )
 
 

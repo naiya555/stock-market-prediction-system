@@ -4,14 +4,10 @@ Validates session boundaries, transitions, weekend closures, holiday schedules,
 timezone normalization, and dictionary serialization across Indian markets (NSE/BSE).
 """
 
-from datetime import date, datetime, time, timezone
-from zoneinfo import ZoneInfo
-import pytest
+from datetime import UTC, date, datetime
 
 from app.market.session import (
     IST,
-    NSE_HOLIDAYS_2026,
-    MarketSessionInfo,
     MarketSessionState,
     get_market_session,
 )
@@ -125,7 +121,7 @@ def test_official_holiday_closure() -> None:
 def test_timezone_conversion_and_naive_inputs() -> None:
     """Verify UTC and naive datetimes are correctly converted/localized to IST."""
     # 04:30 UTC = 10:00 IST (REGULAR_HOURS)
-    dt_utc = datetime(2026, 10, 14, 4, 30, 0, tzinfo=timezone.utc)
+    dt_utc = datetime(2026, 10, 14, 4, 30, 0, tzinfo=UTC)
     info_utc = get_market_session(dt_utc)
     assert info_utc.state == MarketSessionState.REGULAR_HOURS
     assert info_utc.current_time.tzinfo == IST

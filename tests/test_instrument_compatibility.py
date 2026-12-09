@@ -24,40 +24,29 @@ Verifies:
 7. Protected file hashes remain pristine.
 """
 
-from datetime import datetime, timedelta, timezone
 import hashlib
-import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Optional
 from unittest.mock import MagicMock
 
-import numpy as np
-import pandas as pd
 import pytest
 
-from app.core.schemas import MarketOHLCV
+from app.core.schemas import MarketOHLCV, ValidationError
 from app.market.instruments import (
-    INSTRUMENT_ALIAS_MAP,
-    INSTRUMENT_REGISTRY,
     InstrumentType,
     get_instrument,
-    is_equity,
-    is_index,
     resolve_canonical_symbol,
     validate_instrument_separation,
 )
-from app.market.pipeline import MarketDataPipelineResult, process_market_data
+from app.market.pipeline import process_market_data
 from app.market.providers.base import BaseMarketDataProvider
 from app.prediction.contract import (
     PredictionDataQuality,
     PredictionRequest,
     PredictionResult,
     PredictionStatus,
-    QuoteContext,
 )
 from app.prediction.ensemble import (
-    EnsembleAgreement,
-    EnsemblePredictionResult,
     EnsembleService,
     EnsembleWeights,
 )
@@ -66,10 +55,6 @@ from app.training.feature_matrix import (
     FEATURE_COLUMNS,
     assemble_feature_matrix,
     validate_feature_matrix_isolation,
-)
-from app.training.xgboost_classifier import (
-    XGBoostConfig,
-    XGBoostDirectionClassifier,
 )
 
 PROTECTED_DB_HASH = "d0cce57f5ca61f2732e233e89667a29dc4fa0da4bffda29438e3ffd7eabd473e"
@@ -104,13 +89,13 @@ class MockSyntheticProvider(BaseMarketDataProvider):
 def _build_synthetic_bars(
     symbol: str,
     n_bars: int = 70,
-    end_date: Optional[datetime] = None,
+    end_date: datetime | None = None,
     is_close_only: bool = False,
 ) -> list[MarketOHLCV]:
     """Generate deterministic synthetic market data bars with proper geometric integrity."""
     bars: list[MarketOHLCV] = []
     base_price = 1500.0
-    effective_end = end_date or datetime.now(timezone.utc)
+    effective_end = end_date or datetime.now(UTC)
     for i in range(n_bars):
         bar_date = effective_end - timedelta(days=(n_bars - i))
         pct = 0.002 * ((i % 7) - 3)
@@ -323,7 +308,7 @@ class TestDataQualityAndCutoffGates:
 
     def test_stale_data_rejected_by_default(self) -> None:
         # 50 bars ending 10 days ago (within 60-day lookback window)
-        old_end = datetime.now(timezone.utc) - timedelta(days=10)
+        old_end = datetime.now(UTC) - timedelta(days=10)
         bars = _build_synthetic_bars("BHARTIARTL", n_bars=50, end_date=old_end)
         provider = MockSyntheticProvider(bars)
         service = PredictionService(provider=provider)
@@ -341,7 +326,7 @@ class TestDataQualityAndCutoffGates:
         assert "exceeding max_stale_days=3" in res.error_message
 
     def test_stale_data_permitted_when_explicitly_configured(self) -> None:
-        old_end = datetime.now(timezone.utc) - timedelta(days=10)
+        old_end = datetime.now(UTC) - timedelta(days=10)
         bars = _build_synthetic_bars("BHARTIARTL", n_bars=50, end_date=old_end)
         provider = MockSyntheticProvider(bars)
         service = PredictionService(provider=provider)
@@ -383,11 +368,11 @@ class TestEnsembleSafetyGates:
         assert w3.llm_weight == 0.30
 
         # Invalid non-finite or negative weights
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             EnsembleWeights(ml_weight=float("nan"), llm_weight=0.3)
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             EnsembleWeights(ml_weight=0.7, llm_weight=float("inf"))
-        with pytest.raises(Exception):
+        with pytest.raises(ValidationError):
             EnsembleWeights(ml_weight=-0.5, llm_weight=0.5)
 
     def test_fallback_preserves_requested_weights_and_reports_effective(self) -> None:
@@ -395,8 +380,8 @@ class TestEnsembleSafetyGates:
 
         dummy_ml = PredictionResult(
             symbol="BHARTIARTL",
-            prediction_timestamp=datetime.now(timezone.utc).isoformat(),
-            latest_input_timestamp=datetime.now(timezone.utc).isoformat(),
+            prediction_timestamp=datetime.now(UTC).isoformat(),
+            latest_input_timestamp=datetime.now(UTC).isoformat(),
             status=PredictionStatus.SUCCESS,
             predicted_direction="UP",
             predicted_label=1,
@@ -414,7 +399,7 @@ class TestEnsembleSafetyGates:
                 cleaned_bars=60,
                 warmup_bars_required=34,
                 warmup_complete=True,
-                latest_bar_timestamp=datetime.now(timezone.utc).isoformat(),
+                latest_bar_timestamp=datetime.now(UTC).isoformat(),
                 missing_feature_count=0,
                 missing_features=[],
                 is_stale=False,
@@ -437,7 +422,7 @@ class TestEnsembleSafetyGates:
         service = EnsembleService()
         failed_ml = PredictionResult(
             symbol="TCS",
-            prediction_timestamp=datetime.now(timezone.utc).isoformat(),
+            prediction_timestamp=datetime.now(UTC).isoformat(),
             latest_input_timestamp=None,
             status=PredictionStatus.MODEL_UNAVAILABLE,
             predicted_direction=None,

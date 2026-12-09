@@ -10,13 +10,9 @@ Verifies:
 7. Security, schema validation, and error-handling resilience without stack trace leaks.
 """
 
-from datetime import datetime, timezone
-import json
-from pathlib import Path
-import sqlite3
 import sys
-import time
-from typing import Any, Dict, List
+from datetime import UTC, datetime
+from pathlib import Path
 from unittest.mock import MagicMock
 
 # Configure UTF-8 encoding on Windows if supported
@@ -33,7 +29,7 @@ if str(project_root) not in sys.path:
 
 from fastapi.testclient import TestClient
 
-from app.api import app, create_app
+from app.api import create_app
 from app.api.dependencies import (
     get_db_connection,
     get_ensemble_service,
@@ -49,7 +45,6 @@ from app.events.schemas import EventCategory, MacroEvent
 from app.llm.schemas import LLMDirection, LLMReasoningResult
 from app.prediction.contract import (
     PredictionDataQuality,
-    PredictionRequest,
     PredictionResult,
     PredictionStatus,
 )
@@ -215,7 +210,7 @@ def test_stage_5_feedback_deferred(client: TestClient) -> bool:
     res = client.post("/api/feedback", json=feedback_payload)
     assert res.status_code == 501, f"Expected 501 Not Implemented, got {res.status_code}"
     fb_data = res.json()
-    print(f" [PASS] Feedback Response Status: HTTP 501 Not Implemented")
+    print(" [PASS] Feedback Response Status: HTTP 501 Not Implemented")
     print(f"        - Status: {fb_data['status']}")
     print(f"        - Message: {fb_data['message']}")
     assert fb_data["status"] == "deferred"
@@ -266,7 +261,7 @@ def main() -> int:
     )
     mock_ml_res = PredictionResult(
         symbol="RELIANCE",
-        prediction_timestamp=datetime.now(timezone.utc).isoformat(),
+        prediction_timestamp=datetime.now(UTC).isoformat(),
         latest_input_timestamp="2026-10-16T15:30:00+05:30",
         status=PredictionStatus.SUCCESS,
         predicted_direction="UP",
@@ -299,7 +294,7 @@ def main() -> int:
     )
     mock_ens_res = EnsemblePredictionResult(
         symbol="RELIANCE",
-        prediction_timestamp=datetime.now(timezone.utc).isoformat(),
+        prediction_timestamp=datetime.now(UTC).isoformat(),
         latest_input_timestamp="2026-10-16T15:30:00+05:30",
         status=PredictionStatus.SUCCESS,
         combined_direction="UP",
@@ -330,7 +325,7 @@ def main() -> int:
     mock_ens_service.predict_ensemble.return_value = mock_ens_res
 
     # Mock event provider
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     ev_sample = MacroEvent(
         title="RBI Repo Rate maintained at 6.50%",
         category=EventCategory.MONETARY_POLICY,

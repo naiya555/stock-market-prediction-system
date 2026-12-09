@@ -5,7 +5,7 @@ including directional accuracy, symmetrical class precision/recall/F1, and confu
 Adheres strictly to the requirement that accuracy is computed only over eligible, verified sessions.
 """
 
-from typing import Any, Dict, List, Optional
+from typing import Any
 
 from app.database.repository import PredictionRepository
 from app.history.contract import EvaluationMetrics
@@ -20,8 +20,8 @@ class PredictionEvaluator:
 
     def evaluate(
         self,
-        symbol: Optional[str] = None,
-        model_name: Optional[str] = None,
+        symbol: str | None = None,
+        model_name: str | None = None,
     ) -> EvaluationMetrics:
         """Compute comprehensive evaluation metrics for stored predictions.
 
@@ -41,7 +41,7 @@ class PredictionEvaluator:
         return self.compute_metrics(records)
 
     @staticmethod
-    def compute_metrics(records: List[Dict[str, Any]]) -> EvaluationMetrics:
+    def compute_metrics(records: list[dict[str, Any]]) -> EvaluationMetrics:
         """Compute evaluation metrics from a list of prediction-with-actual dictionaries."""
         total = len(records)
         eligible = 0
@@ -50,8 +50,8 @@ class PredictionEvaluator:
         verified = 0
 
         # Sub-group tracking
-        by_model_records: Dict[str, List[Dict[str, Any]]] = {}
-        by_symbol_records: Dict[str, List[Dict[str, Any]]] = {}
+        by_model_records: dict[str, list[dict[str, Any]]] = {}
+        by_symbol_records: dict[str, list[dict[str, Any]]] = {}
 
         tp = 0  # Pred UP, Act UP
         fp = 0  # Pred UP, Act DOWN
@@ -132,13 +132,13 @@ class PredictionEvaluator:
         f1_down = (2 * prec_down * rec_down / (prec_down + rec_down)) if (prec_down and rec_down and (prec_down + rec_down) > 0) else None
 
         # Compute breakdown by model
-        by_model: Dict[str, Any] = {}
+        by_model: dict[str, Any] = {}
         for m, m_recs in by_model_records.items():
             m_metrics = PredictionEvaluator._compute_subgroup_summary(m_recs)
             by_model[m] = m_metrics
 
         # Compute breakdown by symbol
-        by_symbol: Dict[str, Any] = {}
+        by_symbol: dict[str, Any] = {}
         for s, s_recs in by_symbol_records.items():
             s_metrics = PredictionEvaluator._compute_subgroup_summary(s_recs)
             by_symbol[s] = s_metrics
@@ -172,7 +172,7 @@ class PredictionEvaluator:
         )
 
     @staticmethod
-    def _compute_subgroup_summary(records: List[Dict[str, Any]]) -> Dict[str, Any]:
+    def _compute_subgroup_summary(records: list[dict[str, Any]]) -> dict[str, Any]:
         """Compute condensed accuracy and counts for a model or symbol subset."""
         tot = len(records)
         ver = 0

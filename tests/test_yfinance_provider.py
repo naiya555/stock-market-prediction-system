@@ -6,8 +6,9 @@ error propagation, and edge case resilience using offline mock fixtures.
 Zero external network calls during normal pytest execution.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from unittest.mock import MagicMock, patch
+
 import pandas as pd
 import pytest
 
@@ -44,8 +45,8 @@ def test_symbol_resolution(provider: YFinanceProvider) -> None:
 
 def test_input_validation_rejections(provider: YFinanceProvider) -> None:
     """Verify input boundaries reject empty symbol, bad date types, or inverted date ranges."""
-    dt1 = datetime(2026, 9, 1, tzinfo=timezone.utc)
-    dt2 = datetime(2026, 9, 5, tzinfo=timezone.utc)
+    dt1 = datetime(2026, 9, 1, tzinfo=UTC)
+    dt2 = datetime(2026, 9, 5, tzinfo=UTC)
 
     with pytest.raises(ValidationError, match="symbol cannot be empty"):
         provider.fetch_historical_ohlcv("", dt1, dt2)

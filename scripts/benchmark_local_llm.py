@@ -6,13 +6,13 @@ Runs cold-start and warm-request benchmarks sequentially using representative,
 bounded point-in-time market context.
 """
 
-from datetime import datetime, timezone
 import json
 import os
 import subprocess
 import sys
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from datetime import UTC, datetime
+from typing import Any
 
 # Ensure project root is in sys.path
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
@@ -25,7 +25,7 @@ from app.llm.service import LLMService
 from app.news.schemas import NewsArticle
 
 
-def get_gpu_memory_info() -> Dict[str, Optional[float]]:
+def get_gpu_memory_info() -> dict[str, float | None]:
     """Query NVIDIA GPU memory via nvidia-smi if available."""
     try:
         cmd = [
@@ -47,7 +47,7 @@ def get_gpu_memory_info() -> Dict[str, Optional[float]]:
     return {"total_mib": None, "used_mib": None, "free_mib": None}
 
 
-def get_system_ram_info() -> Dict[str, Optional[float]]:
+def get_system_ram_info() -> dict[str, float | None]:
     """Query system RAM via ctypes (Windows GlobalMemoryStatusEx)."""
     try:
         import ctypes
@@ -79,9 +79,9 @@ def get_system_ram_info() -> Dict[str, Optional[float]]:
     return {"total_gb": None, "avail_gb": None, "used_pct": None}
 
 
-def create_representative_context() -> Tuple[List[NewsArticle], List[MacroEvent]]:
+def create_representative_context() -> tuple[list[NewsArticle], list[MacroEvent]]:
     """Create representative bounded market context for BHARTIARTL."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
 
     art1 = NewsArticle(
         headline="Bharti Airtel reports 14% growth in average revenue per user following tariff revisions",
@@ -129,7 +129,7 @@ def create_representative_context() -> Tuple[List[NewsArticle], List[MacroEvent]
     return [art1, art2], [ev1]
 
 
-def run_benchmark(num_runs: int = 3, timeout_sec: float = 60.0) -> List[Dict[str, Any]]:
+def run_benchmark(num_runs: int = 3, timeout_sec: float = 60.0) -> list[dict[str, Any]]:
     """Execute reproducible benchmark runs measuring latency and resource utilization."""
     print("=" * 80)
     print("DAY 55: EVIDENCE-GROUNDED LOCAL LLM INTEGRATION BENCHMARK")
@@ -144,7 +144,7 @@ def run_benchmark(num_runs: int = 3, timeout_sec: float = 60.0) -> List[Dict[str
 
     is_online = False
     model_installed = False
-    model_resident: Optional[bool] = None
+    model_resident: bool | None = None
     try:
         is_online = ollama_client.is_available()
         if is_online:
@@ -191,7 +191,7 @@ def run_benchmark(num_runs: int = 3, timeout_sec: float = 60.0) -> List[Dict[str
     articles, events = create_representative_context()
     print(f"\nContext Payload:     {len(articles)} articles, {len(events)} events (BHARTIARTL)")
 
-    results: List[Dict[str, Any]] = []
+    results: list[dict[str, Any]] = []
 
     for i in range(1, num_runs + 1):
         # Determine evidence-based run label without guessing cold start

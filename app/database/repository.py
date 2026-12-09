@@ -4,12 +4,12 @@ Provides strongly-typed persistence for PredictionResult objects,
 stock metadata tracking, model provenance recording, and immutable historical auditing.
 """
 
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sqlite3
-from typing import Any, Dict, List, Optional, Union
 import uuid
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any, Self
 
 from app.database.connection import create_connection
 from app.database.schema import initialize_database
@@ -21,8 +21,8 @@ class PredictionRepository:
 
     def __init__(
         self,
-        db_path: Optional[Union[str, Path]] = None,
-        conn: Optional[sqlite3.Connection] = None,
+        db_path: str | Path | None = None,
+        conn: sqlite3.Connection | None = None,
     ) -> None:
         """Initialize repository and ensure schema is initialized.
 
@@ -44,7 +44,7 @@ class PredictionRepository:
         if self._owns_connection and self._conn:
             self._conn.close()
 
-    def __enter__(self) -> "PredictionRepository":
+    def __enter__(self) -> Self:
         return self
 
     def __exit__(self, exc_type, exc_val, exc_tb) -> None:
@@ -53,13 +53,13 @@ class PredictionRepository:
     def upsert_stock(
         self,
         symbol: str,
-        company_name: Optional[str] = None,
+        company_name: str | None = None,
         exchange: str = "NSE",
         is_active: bool = True,
     ) -> None:
         """Insert or update stock metadata."""
         clean_symbol = symbol.strip().upper()
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         sql = """
         INSERT INTO stocks (symbol, company_name, exchange, is_active, created_at)
         VALUES (?, ?, ?, ?, ?)
@@ -71,7 +71,7 @@ class PredictionRepository:
         self._conn.execute(sql, (clean_symbol, company_name, exchange, 1 if is_active else 0, now_iso))
         self._conn.commit()
 
-    def get_stocks(self) -> List[Dict[str, Any]]:
+    def get_stocks(self) -> list[dict[str, Any]]:
         """Retrieve all registered stocks."""
         cursor = self._conn.execute("SELECT * FROM stocks ORDER BY symbol ASC;")
         return [dict(row) for row in cursor.fetchall()]
@@ -80,10 +80,10 @@ class PredictionRepository:
         self,
         model_name: str,
         model_version: str,
-        hyperparameters: Optional[Dict[str, Any]] = None,
+        hyperparameters: dict[str, Any] | None = None,
     ) -> None:
         """Register a model architecture version if not already present."""
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         hp_json = json.dumps(hyperparameters, default=str) if hyperparameters else None
         sql = """
         INSERT OR IGNORE INTO model_versions (model_name, model_version, hyperparameters, created_at)
@@ -92,7 +92,7 @@ class PredictionRepository:
         self._conn.execute(sql, (model_name, model_version, hp_json, now_iso))
         self._conn.commit()
 
-    def get_model_versions(self, model_name: Optional[str] = None) -> List[Dict[str, Any]]:
+    def get_model_versions(self, model_name: str | None = None) -> list[dict[str, Any]]:
         """Retrieve registered model versions, optionally filtered by model name."""
         if model_name:
             cursor = self._conn.execute(
@@ -115,7 +115,7 @@ class PredictionRepository:
     def save_prediction(
         self,
         result: PredictionResult,
-        prediction_id: Optional[str] = None,
+        prediction_id: str | None = None,
     ) -> str:
         """Persist a PredictionResult into immutable storage.
 
@@ -133,7 +133,7 @@ class PredictionRepository:
             raise TypeError(f"Expected PredictionResult, got {type(result).__name__}")
 
         pid = prediction_id if prediction_id else uuid.uuid4().hex
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
 
         # Ensure parent foreign key references exist
         self.upsert_stock(result.symbol)
@@ -209,7 +209,7 @@ class PredictionRepository:
         self._conn.commit()
         return pid
 
-    def get_prediction(self, prediction_id: str) -> Optional[Dict[str, Any]]:
+    def get_prediction(self, prediction_id: str) -> dict[str, Any] | None:
         """Retrieve a stored prediction by its unique identifier."""
         cursor = self._conn.execute(
             "SELECT * FROM predictions WHERE prediction_id = ?;",
@@ -229,14 +229,14 @@ class PredictionRepository:
 
     def list_predictions(
         self,
-        symbol: Optional[str] = None,
-        model_name: Optional[str] = None,
+        symbol: str | None = None,
+        model_name: str | None = None,
         limit: int = 100,
         offset: int = 0,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """List historical predictions with optional symbol and model filtering."""
         query = "SELECT * FROM predictions WHERE 1=1"
-        params: List[Any] = []
+        params: list[Any] = []
 
         if symbol:
             from app.market.instruments import resolve_canonical_symbol
@@ -265,12 +265,12 @@ class PredictionRepository:
 
     def count_predictions(
         self,
-        symbol: Optional[str] = None,
-        model_name: Optional[str] = None,
+        symbol: str | None = None,
+        model_name: str | None = None,
     ) -> int:
         """Count predictions matching optional filters."""
         query = "SELECT COUNT(*) FROM predictions WHERE 1=1"
-        params: List[Any] = []
+        params: list[Any] = []
 
         if symbol:
             from app.market.instruments import resolve_canonical_symbol
@@ -359,7 +359,7 @@ class PredictionRepository:
                 raise ValueError(f"Invalid reference_close: {exc}")
 
         source = str(data.get("source", "yfinance")).strip()
-        recorded_at = str(data.get("recorded_at") or datetime.now(timezone.utc).isoformat())
+        recorded_at = str(data.get("recorded_at") or datetime.now(UTC).isoformat())
 
         # Check for existing actual record for this prediction
         existing = self.get_actual(pid)
@@ -414,7 +414,7 @@ class PredictionRepository:
         self._conn.commit()
         return pid
 
-    def get_actual(self, prediction_id: str) -> Optional[Dict[str, Any]]:
+    def get_actual(self, prediction_id: str) -> dict[str, Any] | None:
         """Retrieve actual outcome record by prediction_id."""
         cursor = self._conn.execute(
             "SELECT * FROM actuals WHERE prediction_id = ?;",
@@ -425,13 +425,13 @@ class PredictionRepository:
 
     def list_actuals(
         self,
-        symbol: Optional[str] = None,
+        symbol: str | None = None,
         limit: int = 100,
         offset: int = 0,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """List actual outcome records with optional symbol filtering."""
         query = "SELECT * FROM actuals WHERE 1=1"
-        params: List[Any] = []
+        params: list[Any] = []
         if symbol:
             query += " AND symbol = ?"
             params.append(symbol.strip().upper())
@@ -441,10 +441,10 @@ class PredictionRepository:
         cursor = self._conn.execute(query, params)
         return [dict(row) for row in cursor.fetchall()]
 
-    def count_actuals(self, symbol: Optional[str] = None) -> int:
+    def count_actuals(self, symbol: str | None = None) -> int:
         """Count verified actual records."""
         query = "SELECT COUNT(*) FROM actuals WHERE 1=1"
-        params: List[Any] = []
+        params: list[Any] = []
         if symbol:
             query += " AND symbol = ?"
             params.append(symbol.strip().upper())
@@ -452,7 +452,7 @@ class PredictionRepository:
         row = cursor.fetchone()
         return row[0] if row else 0
 
-    def get_prediction_with_actual(self, prediction_id: str) -> Optional[Dict[str, Any]]:
+    def get_prediction_with_actual(self, prediction_id: str) -> dict[str, Any] | None:
         """Retrieve a prediction joined with its actual outcome if available."""
         sql = """
         SELECT
@@ -500,13 +500,13 @@ class PredictionRepository:
 
     def list_predictions_with_actuals(
         self,
-        symbol: Optional[str] = None,
-        model_name: Optional[str] = None,
+        symbol: str | None = None,
+        model_name: str | None = None,
         verified_only: bool = False,
         pending_only: bool = False,
         limit: int = 100,
         offset: int = 0,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """List predictions joined with their actual outcomes."""
         query = """
         SELECT
@@ -540,7 +540,7 @@ class PredictionRepository:
         LEFT JOIN actuals a ON p.prediction_id = a.prediction_id
         WHERE 1=1
         """
-        params: List[Any] = []
+        params: list[Any] = []
         if symbol:
             query += " AND p.symbol = ?"
             params.append(symbol.strip().upper())
@@ -578,14 +578,14 @@ class PredictionRepository:
         evaluation_sample_count: int,
         training_cutoff_date: str,
         evaluation_cutoff_date: str,
-        metrics: Dict[str, Any],
-        gates: List[Dict[str, Any]],
+        metrics: dict[str, Any],
+        gates: list[dict[str, Any]],
         artifact_path: str,
-        rejection_reason: Optional[str] = None,
+        rejection_reason: str | None = None,
         is_active: bool = False,
     ) -> str:
         """Persist a model release candidate and its validation audit record."""
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         metrics_json = json.dumps(metrics, default=str)
         gates_json = json.dumps(gates, default=str)
 
@@ -630,7 +630,7 @@ class PredictionRepository:
         self._conn.commit()
         return release_id
 
-    def get_model_release(self, release_id: str) -> Optional[Dict[str, Any]]:
+    def get_model_release(self, release_id: str) -> dict[str, Any] | None:
         """Retrieve a model release by its unique release_id."""
         cursor = self._conn.execute(
             "SELECT * FROM model_releases WHERE release_id = ?;",
@@ -652,7 +652,7 @@ class PredictionRepository:
                 rec["gates"] = []
         return rec
 
-    def get_active_model_release(self, model_name: str) -> Optional[Dict[str, Any]]:
+    def get_active_model_release(self, model_name: str) -> dict[str, Any] | None:
         """Retrieve the currently active model release for a model architecture."""
         cursor = self._conn.execute(
             "SELECT * FROM model_releases WHERE model_name = ? AND is_active = 1 ORDER BY id DESC LIMIT 1;",
@@ -676,13 +676,13 @@ class PredictionRepository:
 
     def list_model_releases(
         self,
-        model_name: Optional[str] = None,
-        status: Optional[str] = None,
+        model_name: str | None = None,
+        status: str | None = None,
         limit: int = 50,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """List model releases ordered by creation time descending."""
         query = "SELECT * FROM model_releases WHERE 1=1"
-        params: List[Any] = []
+        params: list[Any] = []
         if model_name:
             query += " AND model_name = ?"
             params.append(model_name.strip().lower())
@@ -720,7 +720,7 @@ class PredictionRepository:
             raise ValueError(f"Model release '{release_id}' does not exist.")
 
         model_name = rec["model_name"]
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
 
         # Execute in transaction
         self._conn.execute(

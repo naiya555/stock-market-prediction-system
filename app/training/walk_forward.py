@@ -13,9 +13,9 @@ for financial time series. Strictly prevents future lookahead leakage:
    silent failures or metric fabrication.
 """
 
-from dataclasses import asdict, dataclass, field
-from datetime import datetime
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -54,14 +54,14 @@ class WalkForwardFoldSplit:
     y_train: pd.Series
     X_val: pd.DataFrame
     y_val: pd.Series
-    train_indices: List[int]
-    val_indices: List[int]
-    embargo_indices: List[int]
-    train_start_date: Optional[str]
-    train_end_date: Optional[str]
-    train_outcome_cutoff: Optional[str]
-    val_start_date: Optional[str]
-    val_end_date: Optional[str]
+    train_indices: list[int]
+    val_indices: list[int]
+    embargo_indices: list[int]
+    train_start_date: str | None
+    train_end_date: str | None
+    train_outcome_cutoff: str | None
+    val_start_date: str | None
+    val_end_date: str | None
     train_rows: int
     val_rows: int
     embargo_rows: int
@@ -71,10 +71,10 @@ class WalkForwardFoldSplit:
     val_up_count: int
     val_down_count: int
     val_up_ratio: float
-    metadata_train: Optional[pd.DataFrame] = None
-    metadata_val: Optional[pd.DataFrame] = None
+    metadata_train: pd.DataFrame | None = None
+    metadata_val: pd.DataFrame | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize fold split boundaries and sample counts."""
         return {
             "fold": self.fold,
@@ -96,14 +96,14 @@ class WalkForwardFoldSplit:
 
 
 def generate_walk_forward_splits(
-    data: Union[FeatureMatrixDataset, pd.DataFrame, Tuple[pd.DataFrame, pd.Series]],
+    data: FeatureMatrixDataset | pd.DataFrame | tuple[pd.DataFrame, pd.Series],
     n_splits: int = 5,
     min_train_ratio: float = 0.4,
     embargo_sessions: int = 1,
     min_train_samples: int = 20,
     min_val_samples: int = 5,
     drop_incomplete_warmup: bool = True,
-) -> List[WalkForwardFoldSplit]:
+) -> list[WalkForwardFoldSplit]:
     """Generate chronological expanding-window splits with strict outcome embargoes.
 
     Partitioning Mathematics:
@@ -188,7 +188,7 @@ def generate_walk_forward_splits(
         raise ValueError("target_binary contains missing or NaN values; drop or clean before cross-validation.")
 
     unique_targets = set(sub_df["target_binary"].unique())
-    invalid_targets = unique_targets - {0, 1, 0.0, 1.0}
+    invalid_targets = unique_targets - {0, 1}
     if invalid_targets:
         raise ValueError(
             f"target_binary contains invalid, non-binary labels: {invalid_targets}. "
@@ -234,7 +234,7 @@ def generate_walk_forward_splits(
         if c in sub_df.columns
     ]
 
-    splits: List[WalkForwardFoldSplit] = []
+    splits: list[WalkForwardFoldSplit] = []
 
     for k in range(n_splits):
         v_start = min_train_init + k * val_size
@@ -272,11 +272,11 @@ def generate_walk_forward_splits(
             raise ValueError(f"Fold {k + 1}: Non-chronological ordering between train and val indices.")
 
         # Extract timestamps and check temporal leakage
-        train_start_date: Optional[str] = None
-        train_end_date: Optional[str] = None
-        train_outcome_cutoff: Optional[str] = None
-        val_start_date: Optional[str] = None
-        val_end_date: Optional[str] = None
+        train_start_date: str | None = None
+        train_end_date: str | None = None
+        train_outcome_cutoff: str | None = None
+        val_start_date: str | None = None
+        val_end_date: str | None = None
 
         if "timestamp" in sub_df.columns:
             train_start_date = str(train_df["timestamp"].iloc[0])[:10]
@@ -346,13 +346,13 @@ class WalkForwardFoldEvaluation:
 
     fold: int
     strategy_name: str
-    metrics: Optional[ClassificationMetrics] = None
+    metrics: ClassificationMetrics | None = None
     pred_up_count: int = 0
     pred_down_count: int = 0
     status: str = "COMPLETED"
-    skip_reason: Optional[str] = None
+    skip_reason: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize fold evaluation metrics."""
         return {
             "fold": self.fold,
@@ -376,10 +376,10 @@ class WalkForwardStrategySummary:
 
     strategy_name: str
     folds_evaluated: int
-    fold_accuracies: List[float]
-    fold_f1s: List[float]
-    fold_precisions: List[float]
-    fold_recalls: List[float]
+    fold_accuracies: list[float]
+    fold_f1s: list[float]
+    fold_precisions: list[float]
+    fold_recalls: list[float]
     mean_accuracy: float
     std_accuracy: float
     mean_f1: float
@@ -388,13 +388,13 @@ class WalkForwardStrategySummary:
     std_precision: float
     mean_recall: float
     std_recall: float
-    pooled_confusion_matrix: List[List[int]]
+    pooled_confusion_matrix: list[list[int]]
     pooled_accuracy: float
     pooled_precision: float
     pooled_recall: float
     pooled_f1: float
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize strategy aggregate performance."""
         return {
             "strategy_name": self.strategy_name,
@@ -426,13 +426,13 @@ class WalkForwardReport:
     retained_rows: int
     n_splits: int
     embargo_sessions: int
-    folds: List[WalkForwardFoldSplit]
-    fold_evaluations: List[WalkForwardFoldEvaluation]
-    strategy_summaries: Dict[str, WalkForwardStrategySummary]
+    folds: list[WalkForwardFoldSplit]
+    fold_evaluations: list[WalkForwardFoldEvaluation]
+    strategy_summaries: dict[str, WalkForwardStrategySummary]
     best_strategy_by_mean_accuracy: str
     best_strategy_by_mean_f1: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize entire walk-forward report."""
         return {
             "symbol": self.symbol,
@@ -505,13 +505,13 @@ class WalkForwardReport:
             "| Fold | Train Range | Val Range | Train (UP/DN) | Val (UP/DN) | Maj Acc | Unif Acc | Strat Acc | XGB Acc | LGB Acc |",
             "|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|",
         ]
-        eval_by_fold: Dict[int, Dict[str, WalkForwardFoldEvaluation]] = {}
+        eval_by_fold: dict[int, dict[str, WalkForwardFoldEvaluation]] = {}
         for ev in self.fold_evaluations:
             if ev.fold not in eval_by_fold:
                 eval_by_fold[ev.fold] = {}
             eval_by_fold[ev.fold][ev.strategy_name] = ev
 
-        def _fmt(ev_entry: Optional[WalkForwardFoldEvaluation]) -> str:
+        def _fmt(ev_entry: WalkForwardFoldEvaluation | None) -> str:
             if ev_entry is None:
                 return "N/A"
             if ev_entry.status != "COMPLETED" or ev_entry.metrics is None:
@@ -623,7 +623,7 @@ def _aggregate_strategy_metrics(
 
 
 def evaluate_walk_forward(
-    data: Union[FeatureMatrixDataset, pd.DataFrame, Tuple[pd.DataFrame, pd.Series]],
+    data: FeatureMatrixDataset | pd.DataFrame | tuple[pd.DataFrame, pd.Series],
     n_splits: int = 5,
     min_train_ratio: float = 0.4,
     embargo_sessions: int = 1,
@@ -631,8 +631,8 @@ def evaluate_walk_forward(
     min_val_samples: int = 5,
     drop_incomplete_warmup: bool = True,
     random_seed: int = 42,
-    xgboost_config: Optional[XGBoostConfig] = None,
-    lightgbm_config: Optional[LightGBMConfig] = None,
+    xgboost_config: XGBoostConfig | None = None,
+    lightgbm_config: LightGBMConfig | None = None,
 ) -> WalkForwardReport:
     """Execute walk-forward temporal cross-validation across all baseline & ML strategies.
 
@@ -673,7 +673,7 @@ def evaluate_walk_forward(
 
     retained_rows = splits[0].train_rows + splits[0].embargo_rows + sum(s.val_rows for s in splits)
 
-    all_evaluations: List[WalkForwardFoldEvaluation] = []
+    all_evaluations: list[WalkForwardFoldEvaluation] = []
     strat_names = [
         "Baseline A (Majority Class)",
         "Baseline B1 (Uniform Random, p=0.5)",
@@ -829,7 +829,7 @@ def evaluate_walk_forward(
             )
 
     # Aggregate summaries per strategy
-    summaries: Dict[str, WalkForwardStrategySummary] = {}
+    summaries: dict[str, WalkForwardStrategySummary] = {}
     for name in strat_names:
         strat_evals = [e for e in all_evaluations if e.strategy_name == name]
         summaries[name] = _aggregate_strategy_metrics(name, strat_evals)

@@ -7,6 +7,7 @@ Ensures safe bash array handling for spaces, options, and wildcards without comm
 import shutil
 import subprocess
 from pathlib import Path
+
 import pytest
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
@@ -29,6 +30,7 @@ def test_search_repo_no_args_shows_usage(bash_executable):
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
+        check=False,
     )
     assert res.returncode == 1
     assert "Usage: search_repo.sh" in res.stdout
@@ -41,6 +43,7 @@ def test_search_repo_spaces_in_pattern(bash_executable):
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
+        check=False,
     )
     assert res.returncode == 0
     assert "pipeline.py" in res.stdout
@@ -53,6 +56,7 @@ def test_search_repo_with_type_flag(bash_executable):
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
+        check=False,
     )
     assert res.returncode == 0
     assert "pipeline.py" in res.stdout
@@ -65,6 +69,7 @@ def test_search_repo_wildcard_pattern(bash_executable):
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
+        check=False,
     )
     assert res.returncode == 0
 
@@ -76,6 +81,7 @@ def test_search_repo_no_match(bash_executable):
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
+        check=False,
     )
     assert res.returncode == 0
     assert "No matches found" in res.stdout
@@ -88,6 +94,7 @@ def test_search_repo_prevents_command_injection(bash_executable):
         cwd=str(REPO_ROOT),
         capture_output=True,
         text=True,
+        check=False,
     )
     assert res.returncode == 0
     # Command injection must NOT execute

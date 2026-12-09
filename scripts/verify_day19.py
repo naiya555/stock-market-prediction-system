@@ -18,13 +18,11 @@ Validates:
    - LightGBM Direction Classifier evaluated on identical holdout samples.
 """
 
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
-import sys
-from typing import List
 
 import numpy as np
-import pandas as pd
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -41,18 +39,11 @@ if str(project_root) not in sys.path:
 from app.market.pipeline import run_market_data_pipeline
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.training.baselines import (
-    MajorityClassClassifier,
     RandomClassifier,
     evaluate_baseline_comparison,
 )
 from app.training.feature_matrix import assemble_feature_matrix
-from app.training.lightgbm_classifier import (
-    LightGBMConfig,
-    LightGBMDirectionClassifier,
-)
 from app.training.xgboost_classifier import (
-    XGBoostConfig,
-    XGBoostDirectionClassifier,
     compute_classification_metrics,
     split_chronological_holdout,
 )

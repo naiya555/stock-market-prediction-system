@@ -6,7 +6,6 @@ Verifies remediation of CodeRabbit Deep Scan findings:
 - 08bc0d39-09ed-4451-842b-5e4369cfabe6 (app/events/providers/rbi_provider.py)
 """
 
-from datetime import datetime, timezone
 import pytest
 
 from app.events.providers.rbi_provider import (
@@ -16,12 +15,13 @@ from app.events.providers.rbi_provider import (
     _strip_html,
 )
 from app.events.providers.sebi_provider import (
-    MAX_SEBI_PAYLOAD_CHARS,
     SEBIEventProvider,
 )
 from app.news.providers.rss_provider import (
     MAX_RSS_PAYLOAD_BYTES,
     RSSNewsProvider,
+)
+from app.news.providers.rss_provider import (
     _strip_html_tags as rss_strip_html_tags,
 )
 

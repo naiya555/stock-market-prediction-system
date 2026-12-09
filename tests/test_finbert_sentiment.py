@@ -1,17 +1,15 @@
 """Unit and regression tests for Day 28: FinBERT Financial Sentiment Scoring Foundation."""
 
-from datetime import datetime, timedelta, timezone
-import math
-from typing import Optional
-import pytest
+from datetime import UTC, datetime, timedelta
 from zoneinfo import ZoneInfo
+
+import pytest
 
 from app.core.schemas import ValidationError
 from app.news.cleaner import filter_news_point_in_time
 from app.news.schemas import NewsArticle
 from app.news.sentiment import (
     ArticleSentimentResult,
-    BaseSentimentBackend,
     FinBERTBackend,
     FinBERTSentimentScorer,
     MockSentimentBackend,
@@ -23,7 +21,7 @@ IST = ZoneInfo("Asia/Kolkata")
 
 def _make_article(
     headline: str = "Airtel reports 20% profit growth in Q2",
-    summary: Optional[str] = "Operating performance improved across mobile services.",
+    summary: str | None = "Operating performance improved across mobile services.",
     article_id: str = "art_12345678",
     pub_offset_hours: int = 0,
 ) -> NewsArticle:
@@ -47,7 +45,7 @@ class TestArticleSentimentResultSchema:
     """Tests for ArticleSentimentResult contract validation and probability invariants."""
 
     def test_positive_sentiment_result_construction(self) -> None:
-        now = datetime.now(timezone.utc).astimezone(IST)
+        now = datetime.now(UTC).astimezone(IST)
         probs = {"positive": 0.85, "neutral": 0.10, "negative": 0.05}
         res = ArticleSentimentResult(
             article_id="art_1",
@@ -75,7 +73,7 @@ class TestArticleSentimentResultSchema:
         assert "scored_at" in d
 
     def test_neutral_and_negative_sentiment_results(self) -> None:
-        now = datetime.now(timezone.utc).astimezone(IST)
+        now = datetime.now(UTC).astimezone(IST)
 
         # Neutral result
         neutral_probs = {"positive": 0.15, "neutral": 0.70, "negative": 0.15}
@@ -106,7 +104,7 @@ class TestArticleSentimentResultSchema:
         assert neg_res.sentiment_label == "negative"
 
     def test_validation_probabilities_must_sum_to_one(self) -> None:
-        now = datetime.now(timezone.utc).astimezone(IST)
+        now = datetime.now(UTC).astimezone(IST)
         # Sum is 1.15 (invalid)
         bad_probs = {"positive": 0.85, "neutral": 0.20, "negative": 0.10}
         with pytest.raises(ValidationError, match="Class probabilities must sum to 1.0"):
@@ -122,7 +120,7 @@ class TestArticleSentimentResultSchema:
             )
 
     def test_validation_non_finite_or_out_of_range_probabilities(self) -> None:
-        now = datetime.now(timezone.utc).astimezone(IST)
+        now = datetime.now(UTC).astimezone(IST)
 
         # NaN probability
         nan_probs = {"positive": float("nan"), "neutral": 0.5, "negative": 0.5}
@@ -153,7 +151,7 @@ class TestArticleSentimentResultSchema:
             )
 
     def test_validation_winning_confidence_must_match_label_probability(self) -> None:
-        now = datetime.now(timezone.utc).astimezone(IST)
+        now = datetime.now(UTC).astimezone(IST)
         probs = {"positive": 0.80, "neutral": 0.10, "negative": 0.10}
         # sentiment_score claims 0.90 while positive probability is 0.80
         with pytest.raises(ValidationError, match="must match winning class probability"):
@@ -169,7 +167,7 @@ class TestArticleSentimentResultSchema:
             )
 
     def test_validation_invalid_sentiment_class_rejected(self) -> None:
-        now = datetime.now(timezone.utc).astimezone(IST)
+        now = datetime.now(UTC).astimezone(IST)
         probs = {"positive": 0.8, "neutral": 0.1, "negative": 0.1}
         with pytest.raises(ValidationError, match="sentiment_label must be one of"):
             ArticleSentimentResult(
@@ -184,7 +182,7 @@ class TestArticleSentimentResultSchema:
             )
 
     def test_validation_empty_article_id_rejected(self) -> None:
-        now = datetime.now(timezone.utc).astimezone(IST)
+        now = datetime.now(UTC).astimezone(IST)
         with pytest.raises(ValidationError, match="article_id cannot be empty"):
             ArticleSentimentResult(
                 article_id="",

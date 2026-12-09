@@ -11,12 +11,13 @@ Validates:
 8. PredictionService optional repository integration.
 """
 
-from datetime import datetime, timedelta, timezone
-import json
 import sqlite3
+from datetime import UTC, datetime, timedelta
+from typing import ClassVar
+
 import pytest
 
-from app.database.connection import create_connection, db_session
+from app.database.connection import create_connection
 from app.database.repository import PredictionRepository
 from app.database.schema import initialize_database
 from app.prediction.contract import (
@@ -278,15 +279,15 @@ def test_save_error_prediction_result(in_memory_repo: PredictionRepository):
 def test_prediction_service_optional_persistence(in_memory_repo: PredictionRepository):
     """Verify PredictionService automatically persists prediction when repository and persist=True are set."""
     import numpy as np
-    import pandas as pd
-    from app.market.providers.base import BaseMarketDataProvider
+
     from app.core.schemas import MarketOHLCV
+    from app.market.providers.base import BaseMarketDataProvider
     from app.training.feature_matrix import FEATURE_COLUMNS
 
     class DummyFittedModel:
         is_fitted = True
         config = type("Config", (), {"to_dict": lambda s: {"test": 1}})()
-        feature_names = list(FEATURE_COLUMNS)
+        feature_names: ClassVar[list[str]] = list(FEATURE_COLUMNS)
 
         def predict_proba(self, X):
             return np.array([[0.45, 0.55]])
@@ -306,7 +307,7 @@ def test_prediction_service_optional_persistence(in_memory_repo: PredictionRepos
     bars = []
     np.random.seed(42)
     base_price = 1000.0
-    start_date = datetime.now(timezone.utc) - timedelta(days=80)
+    start_date = datetime.now(UTC) - timedelta(days=80)
     for i in range(80):
         ts = start_date + timedelta(days=i)
         pct = np.random.normal(0.001, 0.015)

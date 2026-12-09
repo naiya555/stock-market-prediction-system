@@ -14,32 +14,29 @@ Provides safe, restartable intraday session capture for authorized Indian equiti
 9. Empirical evaluation readiness verification gate.
 """
 
+import json
+import math
+import threading
+import time
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
 from datetime import date, datetime, timedelta
 from enum import Enum
-import json
-import math
-import os
 from pathlib import Path
-import threading
-import time
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple, Union
-from zoneinfo import ZoneInfo
+from typing import Any
 
-from app.core.logging_config import get_logger, sanitize_log_field
+from app.core.logging_config import get_logger
 from app.core.schemas import ValidationError
 from app.market.intraday import (
     BaseIntradayDataProvider,
     IntradayCandle,
-    IntradayCleaningResult,
     IntradayInterval,
     clean_intraday_candles,
 )
 from app.market.session import (
     IST,
-    MarketSessionInfo,
-    MarketSessionState,
     NSE_HOLIDAYS_2026,
+    MarketSessionState,
     get_market_session,
 )
 
@@ -88,13 +85,13 @@ class RecordedCandleRecord:
     high: float
     low: float
     close: float
-    volume: Optional[int]
+    volume: int | None
     volume_reported: bool
     source: str
     provenance: CandleProvenance
     capture_timestamp: datetime
     is_completed: bool
-    data_quality_flags: List[str] = field(default_factory=list)
+    data_quality_flags: list[str] = field(default_factory=list)
 
     def __post_init__(self) -> None:
         # Validate symbol
@@ -139,7 +136,7 @@ class RecordedCandleRecord:
             source=self.source,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize record to dictionary with ISO formatted timestamps."""
         data = asdict(self)
         data["timestamp"] = self.timestamp.isoformat()
@@ -150,7 +147,7 @@ class RecordedCandleRecord:
         return data
 
     @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "RecordedCandleRecord":
+    def from_dict(cls, data: dict[str, Any]) -> "RecordedCandleRecord":
         """Deserialize record from dictionary representation."""
         ts_raw = data["timestamp"]
         ts = datetime.fromisoformat(ts_raw) if isinstance(ts_raw, str) else ts_raw
@@ -180,11 +177,11 @@ class ArchiveStats:
     """Summary metrics of the isolated intraday archive."""
 
     total_records: int
-    symbols: List[str]
-    intervals: List[str]
-    min_timestamp: Optional[str]
-    max_timestamp: Optional[str]
-    provenance_counts: Dict[str, int]
+    symbols: list[str]
+    intervals: list[str]
+    min_timestamp: str | None
+    max_timestamp: str | None
+    provenance_counts: dict[str, int]
     quarantined_count: int
     corrupted_records_count: int = 0
 
@@ -197,11 +194,11 @@ class EvaluationReadinessReport:
     is_ready_for_evaluation: bool
     reason: str
     total_candles: int
-    provenance_counts: Dict[str, int]
+    provenance_counts: dict[str, int]
     symbol: str
     interval: str
     gaps_count: int
-    issues: List[str]
+    issues: list[str]
 
 
 @dataclass(frozen=True)
@@ -219,9 +216,9 @@ class SessionCaptureSummary:
     total_idempotent: int
     total_deferred: int
     total_quarantined: int
-    cycle_history: List[Dict[str, Any]] = field(default_factory=list)
+    cycle_history: list[dict[str, Any]] = field(default_factory=list)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize summary to dictionary."""
         return asdict(self)
 
@@ -231,29 +228,29 @@ class OperationalDiagnostics:
     """Operational diagnostics snapshot of recorder, provider, archive, and readiness state."""
 
     recorder_status: str
-    last_successful_poll_time: Optional[str]
+    last_successful_poll_time: str | None
     provider_name: str
     provider_declared_delay: str
-    latest_source_timestamp: Optional[str]
-    latest_observation_timestamp: Optional[str]
+    latest_source_timestamp: str | None
+    latest_observation_timestamp: str | None
     total_persisted_records: int
-    provenance_counts: Dict[str, int]
-    latest_capture_error: Optional[str]
+    provenance_counts: dict[str, int]
+    latest_capture_error: str | None
     last_error_retry_count: int
     archive_file_exists: bool
     archive_corrupted_records_count: int
     quarantine_records_count: int
     readiness_status: str
-    readiness_blocking_reasons: List[str]
+    readiness_blocking_reasons: list[str]
     archive_file_health: str = "HEALTHY"
     quarantine_file_health: str = "CLEAN"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize diagnostics report to dictionary."""
         return asdict(self)
 
 
-def _field_isclose(a: Optional[float], b: Optional[float], abs_tol: float = 1e-5) -> bool:
+def _field_isclose(a: float | None, b: float | None, abs_tol: float = 1e-5) -> bool:
     """Compare two float values for near-equality, treating None == None as True."""
     if a is None and b is None:
         return True
@@ -274,8 +271,8 @@ class IntradayArchiveStore:
 
     def __init__(
         self,
-        archive_path: Union[str, Path] = "data/intraday/intraday_archive.jsonl",
-        quarantine_path: Union[str, Path] = "data/intraday/quarantined_candles.jsonl",
+        archive_path: str | Path = "data/intraday/intraday_archive.jsonl",
+        quarantine_path: str | Path = "data/intraday/quarantined_candles.jsonl",
     ) -> None:
         self.archive_path = Path(archive_path)
         self.quarantine_path = Path(quarantine_path)
@@ -285,10 +282,10 @@ class IntradayArchiveStore:
         self._validate_paths()
 
         # In-memory index of stored records: (symbol, interval, timestamp_iso) -> RecordedCandleRecord
-        self._index: Dict[Tuple[str, str, str], RecordedCandleRecord] = {}
+        self._index: dict[tuple[str, str, str], RecordedCandleRecord] = {}
         self._quarantined_count = 0
         self._corrupted_records_count = 0
-        self._corrupted_record_details: List[Dict[str, Any]] = []
+        self._corrupted_record_details: list[dict[str, Any]] = []
 
         # Create parent directories safely
         self.archive_path.parent.mkdir(parents=True, exist_ok=True)
@@ -303,7 +300,7 @@ class IntradayArchiveStore:
         return self._corrupted_records_count
 
     @property
-    def corrupted_record_details(self) -> List[Dict[str, Any]]:
+    def corrupted_record_details(self) -> list[dict[str, Any]]:
         """List of corrupted record diagnostics."""
         return list(self._corrupted_record_details)
 
@@ -364,7 +361,7 @@ class IntradayArchiveStore:
                 except Exception as exc:
                     logger.warning("Failed to count quarantined records: %s", exc)
 
-    def append(self, record: RecordedCandleRecord) -> Tuple[bool, str]:
+    def append(self, record: RecordedCandleRecord) -> tuple[bool, str]:
         """Append a validated candle record to the archive.
 
         Returns:
@@ -418,9 +415,9 @@ class IntradayArchiveStore:
 
     def get_records(
         self,
-        symbol: Optional[str] = None,
-        interval: Optional[IntradayInterval] = None,
-    ) -> List[RecordedCandleRecord]:
+        symbol: str | None = None,
+        interval: IntradayInterval | None = None,
+    ) -> list[RecordedCandleRecord]:
         """Retrieve stored records chronologically sorted."""
         with self._lock:
             records = list(self._index.values())
@@ -451,13 +448,13 @@ class IntradayArchiveStore:
                 corrupted_records_count=self._corrupted_records_count,
             )
 
-        symbols = sorted(list({r.symbol for r in records}))
-        intervals = sorted(list({r.interval.value for r in records}))
+        symbols = sorted({r.symbol for r in records})
+        intervals = sorted({r.interval.value for r in records})
         timestamps = [r.timestamp for r in records]
         min_ts = min(timestamps).isoformat()
         max_ts = max(timestamps).isoformat()
 
-        prov_counts: Dict[str, int] = {}
+        prov_counts: dict[str, int] = {}
         for r in records:
             prov_counts[r.provenance.value] = prov_counts.get(r.provenance.value, 0) + 1
 
@@ -481,11 +478,11 @@ class DeterministicTestIntradayAdapter(BaseIntradayDataProvider):
     def __init__(
         self,
         name: str = "test_adapter",
-        candle_queue: Optional[Sequence[IntradayCandle]] = None,
+        candle_queue: Sequence[IntradayCandle] | None = None,
         simulate_timeout: bool = False,
     ) -> None:
         self._name = name
-        self._queue: List[IntradayCandle] = list(candle_queue) if candle_queue else []
+        self._queue: list[IntradayCandle] = list(candle_queue) if candle_queue else []
         self._simulate_timeout = simulate_timeout
         self.call_count = 0
 
@@ -510,7 +507,7 @@ class DeterministicTestIntradayAdapter(BaseIntradayDataProvider):
         symbol: str,
         session_date: date,
         interval: IntradayInterval = IntradayInterval.M5,
-    ) -> List[IntradayCandle]:
+    ) -> list[IntradayCandle]:
         """Fetch queued test candles or raise simulated timeout."""
         self.call_count += 1
         if self._simulate_timeout:
@@ -548,7 +545,7 @@ class IntradaySessionRecorder:
         max_retries: int = 3,
         retry_backoff_seconds: float = 0.5,
         provenance: CandleProvenance = CandleProvenance.PROVIDER_OBSERVATION,
-        supported_symbols: Optional[Set[str]] = None,
+        supported_symbols: set[str] | None = None,
     ) -> None:
         self.provider = provider
         self.store = store
@@ -572,11 +569,11 @@ class IntradaySessionRecorder:
         self.symbol = clean_symbol
 
         # Operational diagnostics tracking
-        self._last_successful_poll_time: Optional[datetime] = None
-        self._last_error: Optional[str] = None
+        self._last_successful_poll_time: datetime | None = None
+        self._last_error: str | None = None
         self._last_error_retry_count: int = 0
-        self._latest_source_timestamp: Optional[datetime] = None
-        self._latest_observation_timestamp: Optional[datetime] = None
+        self._latest_source_timestamp: datetime | None = None
+        self._latest_observation_timestamp: datetime | None = None
 
     @property
     def status(self) -> RecorderStatus:
@@ -594,8 +591,8 @@ class IntradaySessionRecorder:
 
     def record_cycle(
         self,
-        as_of: Optional[datetime] = None,
-    ) -> Dict[str, Any]:
+        as_of: datetime | None = None,
+    ) -> dict[str, Any]:
         """Execute a single polling and recording cycle.
 
         Steps:
@@ -634,8 +631,8 @@ class IntradaySessionRecorder:
         self._status = RecorderStatus.RECORDING
 
         # Bounded retry provider fetch
-        raw_candles: List[IntradayCandle] = []
-        fetch_error: Optional[Exception] = None
+        raw_candles: list[IntradayCandle] = []
+        fetch_error: Exception | None = None
 
         for attempt in range(1, self.max_retries + 1):
             try:
@@ -814,13 +811,13 @@ class IntradaySessionRecorder:
 
     def run_bounded_session(
         self,
-        max_cycles: Optional[int] = 12,
-        max_runtime_seconds: Optional[float] = 3600.0,
+        max_cycles: int | None = 12,
+        max_runtime_seconds: float | None = 3600.0,
         poll_interval_seconds: float = 60.0,
         stop_on_market_close: bool = True,
         stop_on_degraded: bool = True,
-        clock_fn: Optional[Callable[[], datetime]] = None,
-        sleep_fn: Optional[Callable[[float], None]] = None,
+        clock_fn: Callable[[], datetime] | None = None,
+        sleep_fn: Callable[[float], None] | None = None,
     ) -> SessionCaptureSummary:
         """Execute a controlled, bounded manual recording session across multiple polling cycles.
 
@@ -850,7 +847,7 @@ class IntradaySessionRecorder:
         total_idempotent = 0
         total_deferred = 0
         total_quarantined = 0
-        cycle_history: List[Dict[str, Any]] = []
+        cycle_history: list[dict[str, Any]] = []
         termination_reason = "completed"
 
         logger.info(
@@ -955,8 +952,8 @@ def check_evaluation_readiness(
     store: IntradayArchiveStore,
     symbol: str = "BHARTIARTL",
     interval: IntradayInterval = IntradayInterval.M5,
-    min_required_candles: Optional[int] = None,
-    supported_symbols: Optional[Set[str]] = None,
+    min_required_candles: int | None = None,
+    supported_symbols: set[str] | None = None,
 ) -> EvaluationReadinessReport:
     """Verify whether the isolated intraday archive is ready for empirical backtest evaluation.
 
@@ -994,7 +991,7 @@ def check_evaluation_readiness(
             symbol=clean_sym,
             interval=interval.value,
             gaps_count=0,
-            issues=[f"Symbol '{clean_sym}' is not authorized for intraday evaluation. Supported: {sorted(list(allowed_symbols))}"],
+            issues=[f"Symbol '{clean_sym}' is not authorized for intraday evaluation. Supported: {sorted(allowed_symbols)}"],
         )
 
     records = store.get_records(symbol=clean_sym, interval=interval)
@@ -1006,8 +1003,8 @@ def check_evaluation_readiness(
         else interval.expected_bars_per_regular_session
     )
 
-    issues: List[str] = []
-    prov_counts: Dict[str, int] = {}
+    issues: list[str] = []
+    prov_counts: dict[str, int] = {}
     for r in records:
         prov_counts[r.provenance.value] = prov_counts.get(r.provenance.value, 0) + 1
 

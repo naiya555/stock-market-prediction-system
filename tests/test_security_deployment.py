@@ -10,8 +10,9 @@ Validates:
 
 import os
 from unittest.mock import patch
-from fastapi.testclient import TestClient
+
 import pytest
+from fastapi.testclient import TestClient
 
 from app.api.app import create_app
 from app.core.config import Settings, get_settings
@@ -19,16 +20,20 @@ from app.core.config import Settings, get_settings
 
 def test_production_cors_rejects_wildcard():
     """Verify Settings.from_env() rejects wildcard '*' in production CORS."""
-    with patch.dict(os.environ, {"APP_ENV": "production", "APP_CORS_ORIGINS": "*"}):
-        with pytest.raises(ValueError, match="Wildcard CORS origin '\\*' is strictly prohibited in production"):
-            Settings.from_env()
+    with (
+        patch.dict(os.environ, {"APP_ENV": "production", "APP_CORS_ORIGINS": "*"}),
+        pytest.raises(ValueError, match="Wildcard CORS origin '\\*' is strictly prohibited in production"),
+    ):
+        Settings.from_env()
 
 
 def test_production_cors_rejects_insecure_http():
     """Verify Settings.from_env() rejects non-localhost HTTP origins in production."""
-    with patch.dict(os.environ, {"APP_ENV": "production", "APP_CORS_ORIGINS": "http://insecure-domain.com"}):
-        with pytest.raises(ValueError, match="Insecure HTTP origin 'http://insecure-domain.com' is strictly prohibited"):
-            Settings.from_env()
+    with (
+        patch.dict(os.environ, {"APP_ENV": "production", "APP_CORS_ORIGINS": "http://insecure-domain.com"}),
+        pytest.raises(ValueError, match="Insecure HTTP origin 'http://insecure-domain.com' is strictly prohibited"),
+    ):
+        Settings.from_env()
 
 
 def test_production_cors_requires_explicit_configuration():

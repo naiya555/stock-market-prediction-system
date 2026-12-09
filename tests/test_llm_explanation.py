@@ -13,9 +13,9 @@ Tests cover:
 - Public API schema compatibility on /api/predict endpoint.
 """
 
-from datetime import datetime, timedelta, timezone
 import json
-from typing import Any, Dict, List
+from datetime import UTC, datetime, timedelta
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -48,18 +48,17 @@ from app.prediction.ensemble import (
     EnsembleWeights,
 )
 
-
 # ==============================================================================
 # Fixtures and Helpers
 # ==============================================================================
 
 @pytest.fixture
 def sample_cutoff() -> datetime:
-    return datetime(2026, 10, 20, 15, 30, 0, tzinfo=timezone.utc)
+    return datetime(2026, 10, 20, 15, 30, 0, tzinfo=UTC)
 
 
 @pytest.fixture
-def sample_news(sample_cutoff: datetime) -> List[NewsArticle]:
+def sample_news(sample_cutoff: datetime) -> list[NewsArticle]:
     t1 = sample_cutoff - timedelta(hours=2)
     t2 = sample_cutoff - timedelta(days=1)
     return [
@@ -89,7 +88,7 @@ def sample_news(sample_cutoff: datetime) -> List[NewsArticle]:
 
 
 @pytest.fixture
-def sample_events(sample_cutoff: datetime) -> List[MacroEvent]:
+def sample_events(sample_cutoff: datetime) -> list[MacroEvent]:
     t1 = sample_cutoff - timedelta(days=2)
     return [
         MacroEvent(
@@ -151,8 +150,8 @@ class TestContextFilteringAndProvenance:
     def test_future_news_and_events_are_strictly_excluded(
         self,
         sample_cutoff: datetime,
-        sample_news: List[NewsArticle],
-        sample_events: List[MacroEvent],
+        sample_news: list[NewsArticle],
+        sample_events: list[MacroEvent],
     ) -> None:
         """Articles published after cutoff timestamp must be filtered out."""
         future_time = sample_cutoff + timedelta(hours=3)
@@ -211,8 +210,8 @@ class TestContextFilteringAndProvenance:
 
     def test_provenance_fields_preserved_in_prompt(
         self,
-        sample_news: List[NewsArticle],
-        sample_events: List[MacroEvent],
+        sample_news: list[NewsArticle],
+        sample_events: list[MacroEvent],
     ) -> None:
         """Provenance (URLs, source org, article ID, publication time) must be preserved in prompt."""
         _, prompt, known_prov = build_prediction_explanation_prompt(
@@ -239,7 +238,7 @@ class TestContextFilteringAndProvenance:
 
     def test_probability_formatting_for_up_and_down_predictions(
         self,
-        sample_news: List[NewsArticle],
+        sample_news: list[NewsArticle],
     ) -> None:
         """P(UP) must strictly denote upward probability for both UP and DOWN predictions."""
         # 1. UP prediction: probability_up = 0.584
@@ -265,8 +264,8 @@ class TestContextFilteringAndProvenance:
         assert "P(UP)=53.1%" not in prompt_down
 
 
-def known_provenance_clean(prov_map: Dict[str, str]) -> List[str]:
-    return [k.lower() for k in prov_map.keys()]
+def known_provenance_clean(prov_map: dict[str, str]) -> list[str]:
+    return [k.lower() for k in prov_map]
 
 
 # ==============================================================================
@@ -296,7 +295,7 @@ class TestExplanationStatusContracts:
 
     def test_disabled_llm_returns_disabled_status(
         self,
-        sample_news: List[NewsArticle],
+        sample_news: list[NewsArticle],
     ) -> None:
         """When OLLAMA_ENABLED=False or enabled=False, returns DISABLED without raising."""
         client = MockLLMClient(enabled=False)
@@ -313,7 +312,7 @@ class TestExplanationStatusContracts:
 
     def test_model_unavailable_returns_unavailable_status(
         self,
-        sample_news: List[NewsArticle],
+        sample_news: list[NewsArticle],
     ) -> None:
         """When target model is not in Ollama tags, returns UNAVAILABLE."""
         client = MockLLMClient(simulated_error=LLMModelUnavailableError("Model 'gemma3:12b' not found"))
@@ -329,7 +328,7 @@ class TestExplanationStatusContracts:
 
     def test_timeout_returns_timeout_status(
         self,
-        sample_news: List[NewsArticle],
+        sample_news: list[NewsArticle],
     ) -> None:
         """When client times out, returns TIMEOUT status with clear limitation."""
         client = MockLLMClient(simulated_error=LLMClientError("Request timed out after 30.0 seconds"))
@@ -346,7 +345,7 @@ class TestExplanationStatusContracts:
 
     def test_malformed_json_returns_failed_status(
         self,
-        sample_news: List[NewsArticle],
+        sample_news: list[NewsArticle],
     ) -> None:
         """When LLM returns corrupted or non-JSON output, returns FAILED status."""
         client = MockLLMClient(default_response="This is plain text with no JSON object.")
@@ -425,7 +424,7 @@ class TestNumericalPredictionImmutability:
     def test_adversarial_llm_payload_cannot_change_ml_probabilities(
         self,
         mock_ml_result: PredictionResult,
-        sample_news: List[NewsArticle],
+        sample_news: list[NewsArticle],
     ) -> None:
         """Adversarial LLM trying to inject JSON keys must NOT alter ML prediction or ensemble bounds."""
         adversarial_json = json.dumps({
@@ -488,7 +487,7 @@ class TestEnsembleFallbackBehavior:
     def test_ensemble_falls_back_to_ml_when_llm_times_out(
         self,
         mock_ml_result: PredictionResult,
-        sample_news: List[NewsArticle],
+        sample_news: list[NewsArticle],
     ) -> None:
         """When LLM times out during ensemble execution, status remains SUCCESS with ML_ONLY agreement."""
         class MockTimingOutService(LLMService):
@@ -736,7 +735,10 @@ class TestFindingAHTMLEscapingAndTruncationOrder:
 
     def test_control_characters_and_malformed_values_sanitized(self) -> None:
         """Null bytes, control codes, None, and non-strings handled safely."""
-        from app.api.routes.predict import _sanitize_and_bound_text, _sanitize_and_bound_string_list
+        from app.api.routes.predict import (
+            _sanitize_and_bound_string_list,
+            _sanitize_and_bound_text,
+        )
 
         assert _sanitize_and_bound_text(None) == ""
         assert _sanitize_and_bound_text(12345) == "12345"
@@ -884,7 +886,7 @@ class TestFindingCCitationWordBoundaryValidation:
         }
 
         # Valid exact ID
-        v1, n1 = _validate_supporting_evidence(["Per art_101, tariff increased."], provenance)
+        v1, _n1 = _validate_supporting_evidence(["Per art_101, tariff increased."], provenance)
         assert len(v1) == 1
 
         # Superstring of ID art_1010 must not be matched by art_101
@@ -893,7 +895,7 @@ class TestFindingCCitationWordBoundaryValidation:
         assert len(n2) == 1
 
         # Valid ID with underscores
-        v3, n3 = _validate_supporting_evidence(["Confirmed in ev_regulatory_1 announcement."], provenance)
+        v3, _n3 = _validate_supporting_evidence(["Confirmed in ev_regulatory_1 announcement."], provenance)
         assert len(v3) == 1
 
     def test_generic_publisher_names_cannot_ground_ungrounded_claims(self) -> None:
@@ -921,7 +923,7 @@ class TestFindingCCitationWordBoundaryValidation:
 
         # Multiple valid tags with adjacent punctuation
         item = "Synthesis indicates recovery ([News 1]), in line with monetary policy ([Event 1])."
-        v1, n1 = _validate_supporting_evidence([item], provenance)
+        v1, _n1 = _validate_supporting_evidence([item], provenance)
         assert len(v1) == 1
 
         # One valid, one invalid tag in single sentence -> rejected
@@ -937,7 +939,7 @@ class TestFindingDCustomEnsembleWeights:
 
     def test_custom_weights_applied_in_prediction(
         self,
-        sample_news: List[NewsArticle],
+        sample_news: list[NewsArticle],
         mock_ml_result: PredictionResult,
     ) -> None:
         """Custom ml_weight and llm_weight are respected during ensemble synthesis."""
@@ -956,7 +958,7 @@ class TestFindingDCustomEnsembleWeights:
                     downside_risks=(),
                     source_references=("[News 1]",),
                     model_version="mock-gemma3:12b",
-                    generated_at=datetime.now(timezone.utc),
+                    generated_at=datetime.now(UTC),
                 )
 
             def explain_prediction(self, **kwargs):
@@ -966,7 +968,7 @@ class TestFindingDCustomEnsembleWeights:
                     supporting_evidence=("Citing [News 1]: contract",),
                     limitations=(),
                     model="mock-gemma3:12b",
-                    generated_at=datetime.now(timezone.utc).isoformat(),
+                    generated_at=datetime.now(UTC).isoformat(),
                     symbol=kwargs.get("symbol", "BHARTIARTL"),
                 )
 
@@ -976,7 +978,6 @@ class TestFindingDCustomEnsembleWeights:
             repository=None,
         )
 
-        req = PredictionRequest(symbol="BHARTIARTL", model_name="xgboost")
         custom_w = EnsembleWeights(ml_weight=0.85, llm_weight=0.15)
 
         # Base ML up is 0.642. LLM is UP with HIGH conf -> polarity +1.0 -> p_llm_up = 1.0

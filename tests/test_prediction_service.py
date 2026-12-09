@@ -15,25 +15,24 @@ Validates:
 12. Point-in-time timestamp correctness.
 """
 
-from datetime import datetime, timedelta, timezone
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import List, Sequence
-import pytest
+from typing import ClassVar
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from app.core.schemas import MarketOHLCV
 from app.market.providers.base import BaseMarketDataProvider
 from app.prediction.contract import (
-    PredictionDataQuality,
     PredictionRequest,
-    PredictionResult,
     PredictionStatus,
 )
 from app.prediction.service import (
     MIN_WARMUP_BARS,
     PredictionService,
-    train_and_persist_baseline_model,
 )
 from app.training.feature_matrix import (
     FEATURE_COLUMNS,
@@ -67,10 +66,9 @@ class MockMarketDataProvider(BaseMarketDataProvider):
         start_date: datetime,
         end_date: datetime,
         interval: str = "1d",
-    ) -> List[MarketOHLCV]:
+    ) -> list[MarketOHLCV]:
         clean_sym = symbol.strip().upper()
-        if clean_sym.endswith(".NS"):
-            clean_sym = clean_sym[:-3]
+        clean_sym = clean_sym.removesuffix(".NS")
         return [
             r
             for r in self._records
@@ -81,10 +79,10 @@ class MockMarketDataProvider(BaseMarketDataProvider):
 def _create_mock_bars(
     symbol: str = "BHARTIARTL",
     n_bars: int = 60,
-    start_date: datetime = datetime(2026, 1, 1, tzinfo=timezone.utc),
-) -> List[MarketOHLCV]:
+    start_date: datetime = datetime(2026, 1, 1, tzinfo=UTC),
+) -> list[MarketOHLCV]:
     """Generate realistic synthetic OHLCV sequence satisfying physical candle geometry."""
-    bars: List[MarketOHLCV] = []
+    bars: list[MarketOHLCV] = []
     np.random.seed(42)
     base_price = 1000.0
 
@@ -151,7 +149,7 @@ def test_valid_prediction_request_with_preloaded_xgboost(mock_dataset_and_models
     request = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 20, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 20, tzinfo=UTC),
     )
 
     result = service.predict(request, preloaded_model=ctx["xgb_model"])
@@ -179,7 +177,7 @@ def test_valid_prediction_request_with_preloaded_lightgbm(mock_dataset_and_model
     request = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="lightgbm",
-        as_of_date=datetime(2026, 3, 20, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 20, tzinfo=UTC),
     )
 
     result = service.predict(request, preloaded_model=ctx["lgb_model"])
@@ -199,7 +197,7 @@ def test_in_memory_model_registry(mock_dataset_and_models):
     request = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 20, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 20, tzinfo=UTC),
     )
 
     result = service.predict(request)
@@ -209,8 +207,7 @@ def test_in_memory_model_registry(mock_dataset_and_models):
 
 def test_unsupported_and_invalid_symbols(mock_dataset_and_models):
     """Verify validation handles invalid or empty symbol requests."""
-    ctx = mock_dataset_and_models
-    service = PredictionService(provider=ctx["provider"])
+    _ = mock_dataset_and_models
 
     # Empty symbol raises ValueError on request creation
     with pytest.raises(ValueError, match="symbol must be a non-empty string"):
@@ -281,7 +278,7 @@ def test_feature_order_consistency(mock_dataset_and_models):
 
     class MockSpyClassifier:
         is_fitted = True
-        feature_names = list(FEATURE_COLUMNS)
+        feature_names: ClassVar[list[str]] = list(FEATURE_COLUMNS)
         config = XGBoostConfig()
 
         def predict_proba(self, X):
@@ -293,7 +290,7 @@ def test_feature_order_consistency(mock_dataset_and_models):
     request = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 20, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 20, tzinfo=UTC),
     )
 
     result = service.predict(request, preloaded_model=MockSpyClassifier())
@@ -312,7 +309,7 @@ def test_missing_model_artifacts_error_actionable(mock_dataset_and_models, tmp_p
     request = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 20, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 20, tzinfo=UTC),
     )
 
     result = service.predict(request)
@@ -330,7 +327,7 @@ def test_model_prediction_runtime_error_handled(mock_dataset_and_models):
 
     class FailingClassifier:
         is_fitted = True
-        feature_names = list(FEATURE_COLUMNS)
+        feature_names: ClassVar[list[str]] = list(FEATURE_COLUMNS)
         config = XGBoostConfig()
 
         def predict_proba(self, X):
@@ -339,7 +336,7 @@ def test_model_prediction_runtime_error_handled(mock_dataset_and_models):
     request = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 20, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 20, tzinfo=UTC),
     )
 
     result = service.predict(request, preloaded_model=FailingClassifier())
@@ -356,7 +353,7 @@ def test_up_down_class_and_probability_mapping(mock_dataset_and_models):
 
     class HighProbUpClassifier:
         is_fitted = True
-        feature_names = list(FEATURE_COLUMNS)
+        feature_names: ClassVar[list[str]] = list(FEATURE_COLUMNS)
         config = XGBoostConfig()
 
         def predict_proba(self, X):
@@ -364,13 +361,13 @@ def test_up_down_class_and_probability_mapping(mock_dataset_and_models):
 
     class HighProbDownClassifier:
         is_fitted = True
-        feature_names = list(FEATURE_COLUMNS)
+        feature_names: ClassVar[list[str]] = list(FEATURE_COLUMNS)
         config = XGBoostConfig()
 
         def predict_proba(self, X):
             return np.array([[0.65, 0.35]])
 
-    req = PredictionRequest(symbol="BHARTIARTL", as_of_date=datetime(2026, 3, 20, tzinfo=timezone.utc))
+    req = PredictionRequest(symbol="BHARTIARTL", as_of_date=datetime(2026, 3, 20, tzinfo=UTC))
 
     res_up = service.predict(req, preloaded_model=HighProbUpClassifier())
     assert res_up.status == PredictionStatus.SUCCESS
@@ -403,7 +400,7 @@ def test_reproducibility_with_persisted_model(mock_dataset_and_models, tmp_path:
     req = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 20, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 20, tzinfo=UTC),
     )
 
     res1 = service.predict(req)
@@ -422,7 +419,7 @@ def test_prediction_timestamp_and_input_data_timestamp(mock_dataset_and_models):
     ctx = mock_dataset_and_models
     service = PredictionService(provider=ctx["provider"])
 
-    as_of = datetime(2026, 3, 20, tzinfo=timezone.utc)
+    as_of = datetime(2026, 3, 20, tzinfo=UTC)
     req = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",

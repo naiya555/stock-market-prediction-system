@@ -4,7 +4,7 @@ import csv
 import json
 import platform
 import sys
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 
 import pandas as pd
@@ -12,7 +12,10 @@ import pandas as pd
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from app.training.regression_phase6 import aggregate_regime_results, evaluate_walk_forward
+from app.training.regression_phase6 import (
+    aggregate_regime_results,
+    evaluate_walk_forward,
+)
 from scripts.run_regression_phase5 import SYMBOLS, load
 
 OUTPUT = ROOT / "research" / "regression_phase6"
@@ -20,7 +23,7 @@ OUTPUT = ROOT / "research" / "regression_phase6"
 
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    end = datetime.now(timezone.utc)
+    end = datetime.now(UTC)
     residuals, interval_coverage, instrument_rows = {}, {}, []
     for symbol in SYMBOLS:
         pipeline, _ = load(symbol, end)
@@ -65,7 +68,7 @@ def main() -> None:
         writer.writeheader()
         writer.writerows(instrument_rows)
     metadata = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "symbols": SYMBOLS,
         "source": "existing Phase 5 market providers and pipeline",
         "python": platform.python_version(),

@@ -11,10 +11,8 @@ Validates:
 8. Transparent research baseline disclaimers (no claims of trading edge or calibrated odds).
 """
 
-from datetime import datetime
-import math
-from pathlib import Path
 import sys
+from pathlib import Path
 
 import numpy as np
 
@@ -33,17 +31,13 @@ if str(project_root) not in sys.path:
 from app.market.pipeline import run_market_data_pipeline
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.training.feature_matrix import (
-    FEATURE_COLUMNS,
     assemble_feature_matrix,
     validate_feature_matrix_isolation,
 )
 from app.training.xgboost_classifier import (
-    ClassificationMetrics,
-    DirectionTrainingResult,
     XGBoostConfig,
     XGBoostDirectionClassifier,
     compute_classification_metrics,
-    run_training_pipeline,
     split_chronological_holdout,
 )
 
@@ -143,7 +137,7 @@ def verify_real_data_xgboost() -> int:
     train_neg = int(np.sum(split_res.y_train == 0))
     test_pos = int(np.sum(split_res.y_test == 1))
     test_neg = int(np.sum(split_res.y_test == 0))
-    print(f"\n  Class Counts:")
+    print("\n  Class Counts:")
     print(f"    Train: DOWN(0) = {train_neg} ({train_neg/split_res.train_rows*100:.1f}%), UP(1) = {train_pos} ({train_pos/split_res.train_rows*100:.1f}%)")
     print(f"    Test:  DOWN(0) = {test_neg} ({test_neg/split_res.test_rows*100:.1f}%), UP(1) = {test_pos} ({test_pos/split_res.test_rows*100:.1f}%)")
 
@@ -218,8 +212,8 @@ def verify_real_data_xgboost() -> int:
     print(f"Holdout Date Range:     {split_res.holdout_start_date} to {split_res.holdout_end_date}")
     print(f"Holdout Accuracy:       {metrics.accuracy*100:.2f}%")
     print(f"Holdout F1 Score:       {metrics.f1:.4f}")
-    print(f"Temporal Leakage:       Zero (outcome cutoff strictly <= holdout start)")
-    print(f"Edge Claim:             None (research baseline only)")
+    print("Temporal Leakage:       Zero (outcome cutoff strictly <= holdout start)")
+    print("Edge Claim:             None (research baseline only)")
     print("==================================================")
     return 0
 

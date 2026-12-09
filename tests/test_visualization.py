@@ -4,8 +4,9 @@ Validates offline chart generation for closing price time series and daily perce
 returns without network access.
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
+
 import pytest
 
 from app.core.schemas import MarketOHLCV
@@ -25,7 +26,7 @@ def _make_bar(
     """Helper to generate valid canonical MarketOHLCV bars."""
     return MarketOHLCV(
         symbol=symbol,
-        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=UTC),
         open=close,
         high=close * 1.02,
         low=close * 0.98,

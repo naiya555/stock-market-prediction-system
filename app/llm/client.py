@@ -5,13 +5,13 @@ and mock doubles for 100% deterministic, offline automated unit tests.
 Zero third-party framework dependencies (no LangChain, no LlamaIndex, no heavy wrappers).
 """
 
-from abc import ABC, abstractmethod
 import json
 import os
-import socket
-from typing import Any, Callable, Dict, List, Optional
 import urllib.error
 import urllib.request
+from abc import ABC, abstractmethod
+from collections.abc import Callable
+from typing import Any
 
 from app.core.logging_config import get_logger
 
@@ -24,22 +24,18 @@ DEFAULT_OLLAMA_TIMEOUT_SECONDS = 30.0
 
 class LLMError(RuntimeError):
     """Base exception for all LLM client and inference failures."""
-    pass
 
 
 class LLMClientError(LLMError):
     """Raised when communication with the LLM runtime fails (connection, HTTP, timeout)."""
-    pass
 
 
 class LLMModelUnavailableError(LLMClientError):
     """Raised when the requested model is not installed or available in Ollama."""
-    pass
 
 
 class LLMResponseError(LLMError):
     """Raised when the LLM runtime returns malformed, empty, or unparseable payloads."""
-    pass
 
 
 class BaseLLMClient(ABC):
@@ -49,19 +45,16 @@ class BaseLLMClient(ABC):
     @abstractmethod
     def model_name(self) -> str:
         """Return the unique model identifier (e.g., 'gemma3:12b')."""
-        pass
 
     @abstractmethod
     def is_available(self) -> bool:
         """Check whether the LLM backend is reachable and ready."""
-        pass
 
     @abstractmethod
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         """Return structured diagnostic status for health checks and observability."""
-        pass
 
-    def check_model_residency(self) -> Optional[bool]:
+    def check_model_residency(self) -> bool | None:
         """Check whether the model is currently resident/loaded in memory.
 
         Returns True if loaded, False if not loaded, or None if unknown/unsupported.
@@ -72,9 +65,9 @@ class BaseLLMClient(ABC):
     def generate(
         self,
         prompt: str,
-        system: Optional[str] = None,
+        system: str | None = None,
         format_json: bool = True,
-        max_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
     ) -> str:
         """Generate text from the model given a prompt and optional system instructions.
 
@@ -91,7 +84,6 @@ class BaseLLMClient(ABC):
             LLMModelUnavailableError: If the specified model is not installed.
             LLMResponseError: If response payload is empty or malformed.
         """
-        pass
 
 
 def _match_model_tag(candidate: str, target: str) -> bool:
@@ -110,10 +102,8 @@ def _match_model_tag(candidate: str, target: str) -> bool:
     if c == t:
         return True
 
-    if c.startswith("library/"):
-        c = c[len("library/"):]
-    if t.startswith("library/"):
-        t = t[len("library/"):]
+    c = c.removeprefix("library/")
+    t = t.removeprefix("library/")
     if c == t:
         return True
 
@@ -132,11 +122,11 @@ class OllamaLLMClient(BaseLLMClient):
 
     def __init__(
         self,
-        base_url: Optional[str] = None,
-        model_name: Optional[str] = None,
-        timeout_seconds: Optional[float] = None,
-        enabled: Optional[bool] = None,
-        http_opener: Optional[Callable[[urllib.request.Request, float], Any]] = None,
+        base_url: str | None = None,
+        model_name: str | None = None,
+        timeout_seconds: float | None = None,
+        enabled: bool | None = None,
+        http_opener: Callable[[urllib.request.Request, float], Any] | None = None,
     ) -> None:
         """Initialize Ollama client with configurable endpoint and timeout.
 
@@ -231,7 +221,7 @@ class OllamaLLMClient(BaseLLMClient):
         except Exception:
             return False
 
-    def check_model_residency(self) -> Optional[bool]:
+    def check_model_residency(self) -> bool | None:
         """Check whether the configured model is currently loaded in memory via /api/ps.
 
         Distinguishes an installed model from a resident/loaded model.
@@ -262,7 +252,7 @@ class OllamaLLMClient(BaseLLMClient):
         except Exception:
             return None
 
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         """Return structured diagnostic status for health checks and observability without exposing secrets."""
         reachable = self.is_available()
         model_ready = self.check_model_availability() if reachable else False
@@ -281,9 +271,9 @@ class OllamaLLMClient(BaseLLMClient):
     def generate(
         self,
         prompt: str,
-        system: Optional[str] = None,
+        system: str | None = None,
         format_json: bool = True,
-        max_tokens: Optional[int] = None,
+        max_tokens: int | None = None,
     ) -> str:
         """Send completion request to Ollama `/api/generate` endpoint.
 
@@ -302,7 +292,7 @@ class OllamaLLMClient(BaseLLMClient):
             raise LLMResponseError("Prompt cannot be empty")
 
         url = f"{self._base_url}/api/generate"
-        payload: Dict[str, Any] = {
+        payload: dict[str, Any] = {
             "model": self._model,
             "prompt": prompt,
             "stream": False,
@@ -358,7 +348,7 @@ class OllamaLLMClient(BaseLLMClient):
             raise LLMClientError(
                 f"Ollama HTTP error {e.code} for model '{self._model}': {e.reason} ({error_body})"
             ) from e
-        except (urllib.error.URLError, socket.timeout, TimeoutError) as e:
+        except (urllib.error.URLError, TimeoutError) as e:
             raise LLMClientError(
                 f"Failed to communicate with Ollama service at '{self._base_url}': {e}"
             ) from e
@@ -399,10 +389,10 @@ class MockLLMClient(BaseLLMClient):
     def __init__(
         self,
         model_name: str = "gemma3:12b",
-        default_response: Optional[str] = None,
-        responses: Optional[Dict[str, str]] = None,
-        responder: Optional[Callable[[str, Optional[str]], str]] = None,
-        simulated_error: Optional[Exception] = None,
+        default_response: str | None = None,
+        responses: dict[str, str] | None = None,
+        responder: Callable[[str, str | None], str] | None = None,
+        simulated_error: Exception | None = None,
         enabled: bool = True,
     ) -> None:
         """Initialize mock client with pre-configured responses or simulated errors."""
@@ -412,7 +402,7 @@ class MockLLMClient(BaseLLMClient):
         self._responder = responder
         self._simulated_error = simulated_error
         self._enabled = enabled
-        self.calls: List[Dict[str, Any]] = []
+        self.calls: list[dict[str, Any]] = []
 
     @property
     def model_name(self) -> str:
@@ -427,11 +417,11 @@ class MockLLMClient(BaseLLMClient):
         """Check whether mock model is available."""
         return self._enabled and not isinstance(self._simulated_error, LLMModelUnavailableError)
 
-    def check_model_residency(self) -> Optional[bool]:
+    def check_model_residency(self) -> bool | None:
         """Mock residency check returns True if enabled and available."""
         return self._enabled and self._simulated_error is None
 
-    def get_status(self) -> Dict[str, Any]:
+    def get_status(self) -> dict[str, Any]:
         """Return structured diagnostic status."""
         return {
             "provider": "mock",
@@ -447,7 +437,7 @@ class MockLLMClient(BaseLLMClient):
     def generate(
         self,
         prompt: str,
-        system: Optional[str] = None,
+        system: str | None = None,
         format_json: bool = True,
     ) -> str:
         """Return programmed response or trigger simulated exception."""

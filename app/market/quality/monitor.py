@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 import math
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
 from statistics import median
-from typing import Any, Iterable, Sequence
+from typing import Any
 
 from app.core.schemas import MarketOHLCV
 from app.market.instruments import get_instrument
@@ -47,7 +48,7 @@ def monitor_records(
     calendar_evidence: dict[Any, NSECalendarEvidence] | None = None,
 ) -> dict[str, Any]:
     """Validate records without modifying, sorting, deduplicating, or repairing them."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     detected_at = now.isoformat()
     canonical = symbol.strip().upper()
     source = provider or (records[0].source if records else "unknown")
@@ -129,7 +130,7 @@ def monitor_records(
                                  "provider returns at least one record", "Provider response was empty.", source, detected_at))
     if ordered:
         latest = ordered[-1].timestamp
-        age = (now - latest.astimezone(timezone.utc)).total_seconds() / 86400
+        age = (now - latest.astimezone(UTC)).total_seconds() / 86400
         if age > stale_after_days:
             findings.append(_finding(canonical, latest.date().isoformat(), "stale_data", "WARNING", f"{age:.2f} days",
                                      f"latest observation is no more than {stale_after_days} days old",

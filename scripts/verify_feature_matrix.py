@@ -11,10 +11,9 @@ Validates:
 8. Output of sample feature rows.
 """
 
-from datetime import datetime
 import math
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -31,8 +30,6 @@ if str(project_root) not in sys.path:
 from app.market.pipeline import run_market_data_pipeline
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.training.feature_matrix import (
-    FEATURE_COLUMNS,
-    FORBIDDEN_FEATURE_PATTERNS,
     FeatureMatrixDataset,
     assemble_feature_matrix,
     validate_feature_matrix_isolation,
@@ -185,7 +182,7 @@ def verify_real_data_feature_matrix() -> int:
     print(f"Date Range:               {first_date} to {last_date}")
     print(f"Total Rows:               {dataset.total_rows}")
     print(f"Feature Columns in X:     {len(dataset.feature_names)}")
-    print(f"Target Columns in X:      0 (Verified isolated)")
+    print("Target Columns in X:      0 (Verified isolated)")
     print(f"Labeled Rows:             {dataset.labeled_rows}")
     print(f"Unlabeled Rows:           {dataset.unlabeled_rows}")
     print(f"Complete Training Rows:   {audit['final_retained_rows']}")

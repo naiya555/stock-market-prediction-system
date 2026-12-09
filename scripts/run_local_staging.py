@@ -15,21 +15,19 @@ Key Isolation Guarantees:
 """
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
 import contextlib
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-import json
-import math
 import os
-from pathlib import Path
 import shutil
 import socket
 import sys
 import tempfile
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -47,7 +45,6 @@ from scripts.staging_soak_test import (
     compute_percentile,
     create_worker_session,
 )
-
 
 ES_CONTINUOUS = 0x80000000
 ES_SYSTEM_REQUIRED = 0x00000001
@@ -100,14 +97,14 @@ class OfflineStagingEventProvider(BaseEventProvider):
 
     def fetch_events(
         self,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-        ingested_at: Optional[datetime] = None,
-    ) -> List[MacroEvent]:
+        ingested_at: datetime | None = None,
+    ) -> list[MacroEvent]:
         from zoneinfo import ZoneInfo
         ist = ZoneInfo("Asia/Kolkata")
-        now = ingested_at or datetime.now(timezone.utc).astimezone(ist)
+        now = ingested_at or datetime.now(UTC).astimezone(ist)
         return [
             MacroEvent(
                 title="Staging Isolated Monetary Policy Announcement",
@@ -154,7 +151,7 @@ class StagingValidationReport:
     network_errors: int = 0
     load_test_duration_seconds: float = 0.0
     load_test_throughput_rps: float = 0.0
-    status_codes: Dict[int, int] = field(default_factory=dict)
+    status_codes: dict[int, int] = field(default_factory=dict)
     latency_min_ms: float = 0.0
     latency_mean_ms: float = 0.0
     latency_p50_ms: float = 0.0
@@ -164,25 +161,25 @@ class StagingValidationReport:
     latency_max_ms: float = 0.0
     p95_sample_sufficient: bool = False
     p99_sample_sufficient: bool = False
-    endpoint_metrics: Dict[str, Dict[str, Any]] = field(default_factory=dict)
+    endpoint_metrics: dict[str, dict[str, Any]] = field(default_factory=dict)
     dev_db_sha256_before: str = ""
     dev_db_sha256_after: str = ""
-    models_sha256_before: Dict[str, str] = field(default_factory=dict)
-    models_sha256_after: Dict[str, str] = field(default_factory=dict)
+    models_sha256_before: dict[str, str] = field(default_factory=dict)
+    models_sha256_after: dict[str, str] = field(default_factory=dict)
     cpu_process_time_seconds: float = 0.0
     cpu_utilization_pct: float = 0.0
     start_time_iso: str = ""
     end_time_iso: str = ""
     monotonic_start: float = 0.0
     monotonic_end: float = 0.0
-    target_duration_seconds: Optional[float] = None
+    target_duration_seconds: float | None = None
     active_duration_seconds: float = 0.0
     suspension_detected: bool = False
     suspension_gap_seconds: float = 0.0
     is_interrupted: bool = False
     interruption_reason: str = ""
     sleep_prevention_active: bool = False
-    errors: List[str] = field(default_factory=list)
+    errors: list[str] = field(default_factory=list)
 
 
 def is_port_available(host: str, port: int) -> bool:
@@ -205,7 +202,7 @@ def get_file_sha256(path: Path) -> str:
     return h.hexdigest()
 
 
-def get_dev_db_fingerprint(project_root: Path) -> Tuple[int, float]:
+def get_dev_db_fingerprint(project_root: Path) -> tuple[int, float]:
     """Get size and modification timestamp of development database if it exists."""
     dev_db = project_root / "data" / "predictions.db"
     if dev_db.exists():
@@ -217,10 +214,10 @@ def get_dev_db_fingerprint(project_root: Path) -> Tuple[int, float]:
 def run_local_staging_validation(
     host: str = "127.0.0.1",
     port: int = 8899,
-    requests_count: Optional[int] = 50,
+    requests_count: int | None = 50,
     concurrency: int = 4,
-    duration_seconds: Optional[float] = None,
-    custom_staging_dir: Optional[Path] = None,
+    duration_seconds: float | None = None,
+    custom_staging_dir: Path | None = None,
 ) -> StagingValidationReport:
     """Execute complete production-style local staging lifecycle and verification."""
     # Enforce loopback only
@@ -229,7 +226,7 @@ def run_local_staging_validation(
 
     project_root = Path(__file__).resolve().parent.parent
     report = StagingValidationReport(
-        timestamp_utc=datetime.now(timezone.utc).isoformat(),
+        timestamp_utc=datetime.now(UTC).isoformat(),
         host=host,
         port=port,
         environment="production",
@@ -404,12 +401,12 @@ def run_local_staging_validation(
         for method, path, payload, weight in scenarios:
             request_pool.extend([(method, path, payload)] * weight)
 
-        latencies: List[float] = []
-        status_counts: Dict[int, int] = {}
-        endpoint_stats: Dict[str, EndpointStats] = {}
+        latencies: list[float] = []
+        status_counts: dict[int, int] = {}
+        endpoint_stats: dict[str, EndpointStats] = {}
         results_lock = threading.Lock()
 
-        report.start_time_iso = datetime.now(timezone.utc).isoformat()
+        report.start_time_iso = datetime.now(UTC).isoformat()
         report.monotonic_start = time.monotonic()
         report.target_duration_seconds = duration_seconds
         process_time_start = time.process_time()
@@ -530,7 +527,7 @@ def run_local_staging_validation(
         else:
             # Fixed requests_count load test
             actual_count = requests_count or 50
-            thread_sessions: Dict[int, requests.Session] = {}
+            thread_sessions: dict[int, requests.Session] = {}
             thread_sessions_lock = threading.Lock()
 
             def _get_worker_session() -> requests.Session:
@@ -540,7 +537,7 @@ def run_local_staging_validation(
                         thread_sessions[tid] = create_worker_session(pool_size=10)
                     return thread_sessions[tid]
 
-            def _worker(_: int) -> Tuple[str, int, float, bool]:
+            def _worker(_: int) -> tuple[str, int, float, bool]:
                 import random
                 m, p, data = random.choice(request_pool)
                 ep = p.split("?")[0]
@@ -614,7 +611,7 @@ def run_local_staging_validation(
             report.load_test_total_requests = actual_count
 
         report.monotonic_end = time.monotonic()
-        report.end_time_iso = datetime.now(timezone.utc).isoformat()
+        report.end_time_iso = datetime.now(UTC).isoformat()
         total_elapsed = report.monotonic_end - report.monotonic_start
         report.load_test_duration_seconds = round(total_elapsed, 3)
         active_duration = max(total_elapsed - report.suspension_gap_seconds, 0.001)
@@ -729,12 +726,12 @@ def main() -> int:
     print("=" * 75)
     print(f"Target Host:       {args.host}")
     print(f"Target Port:       {args.port}")
-    print(f"Binding Policy:    Strict loopback only (127.0.0.1)")
+    print("Binding Policy:    Strict loopback only (127.0.0.1)")
     if args.duration:
         print(f"Load Profile:      Sustained load for {args.duration:.1f}s @ concurrency {args.concurrency}")
     else:
         print(f"Load Profile:      {args.requests} requests @ concurrency {args.concurrency}")
-    print(f"Environment Mode:  production (APP_DEBUG=false, explicit CORS)")
+    print("Environment Mode:  production (APP_DEBUG=false, explicit CORS)")
     print("=" * 75)
 
     report = run_local_staging_validation(

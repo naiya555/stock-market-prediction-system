@@ -4,8 +4,8 @@ Supplies loosely coupled database connections, repositories, prediction engines,
 and event providers to API endpoint handlers. Supports clean overrides during automated testing.
 """
 
-from typing import Generator, List, Optional
 import sqlite3
+from collections.abc import Generator
 
 from fastapi import Depends
 
@@ -59,7 +59,7 @@ def get_ensemble_service(
     )
 
 
-def get_event_providers() -> List[BaseEventProvider]:
+def get_event_providers() -> list[BaseEventProvider]:
     """Provide default list of active macroeconomic/regulatory event providers."""
     return [
         RBIEventProvider(),

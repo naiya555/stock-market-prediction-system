@@ -1,44 +1,30 @@
 """Regression and integration tests for deliberate model training, artifact persistence, and inference readiness (GAP-02)."""
 
-from datetime import datetime, timedelta, timezone
 import json
 import math
-from pathlib import Path
 import shutil
 import tempfile
-from typing import Generator
-import pytest
+from collections.abc import Generator, Sequence
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from app.core.schemas import MarketOHLCV
 from app.market.providers.base import BaseMarketDataProvider
 from app.prediction.contract import (
     PredictionRequest,
-    PredictionResult,
     PredictionStatus,
 )
 from app.prediction.service import PredictionService, train_and_persist_baseline_model
 from app.training.feature_matrix import (
     FEATURE_COLUMNS,
-    assemble_feature_matrix,
-    validate_feature_matrix_isolation,
-)
-from app.training.lightgbm_classifier import (
-    HAS_LIGHTGBM,
-    LightGBMConfig,
-    LightGBMDirectionClassifier,
 )
 from app.training.retraining import (
     ModelReleaseStatus,
     ModelRetrainer,
-    RetrainingResult,
-)
-from app.training.xgboost_classifier import (
-    HAS_XGBOOST,
-    XGBoostConfig,
-    XGBoostDirectionClassifier,
-    split_chronological_holdout,
 )
 
 
@@ -58,10 +44,9 @@ class MockMarketDataProvider(BaseMarketDataProvider):
         start_date: datetime,
         end_date: datetime,
         interval: str = "1d",
-    ) -> List[MarketOHLCV]:
+    ) -> list[MarketOHLCV]:
         clean_sym = symbol.strip().upper()
-        if clean_sym.endswith(".NS"):
-            clean_sym = clean_sym[:-3]
+        clean_sym = clean_sym.removesuffix(".NS")
         return [
             r
             for r in self._records
@@ -72,10 +57,10 @@ class MockMarketDataProvider(BaseMarketDataProvider):
 def _create_mock_bars(
     symbol: str = "BHARTIARTL",
     n_bars: int = 120,
-    start_date: datetime = datetime(2026, 1, 1, tzinfo=timezone.utc),
-) -> List[MarketOHLCV]:
+    start_date: datetime = datetime(2026, 1, 1, tzinfo=UTC),
+) -> list[MarketOHLCV]:
     """Generate realistic synthetic OHLCV sequence satisfying physical candle geometry."""
-    bars: List[MarketOHLCV] = []
+    bars: list[MarketOHLCV] = []
     np.random.seed(42)
     base_price = 1000.0
 
@@ -117,7 +102,7 @@ def test_train_and_persist_baseline_model_lifecycle(temp_models_dir: Path):
     """Verify train_and_persist_baseline_model executes, serializes, and can be loaded."""
     bars = _create_mock_bars(n_bars=100)
     provider = MockMarketDataProvider(bars)
-    as_of = datetime(2026, 4, 1, tzinfo=timezone.utc)
+    as_of = datetime(2026, 4, 1, tzinfo=UTC)
 
     xgb_path = temp_models_dir / "xgboost_direction.json"
     persisted_path = train_and_persist_baseline_model(
@@ -205,7 +190,7 @@ def test_missing_and_corrupt_artifact_containment(temp_models_dir: Path):
     bars = _create_mock_bars(n_bars=60)
     provider = MockMarketDataProvider(bars)
     service = PredictionService(provider=provider, models_dir=temp_models_dir)
-    as_of = datetime(2026, 3, 2, tzinfo=timezone.utc)
+    as_of = datetime(2026, 3, 2, tzinfo=UTC)
 
     # 1. Missing artifact
     req_missing = PredictionRequest(
@@ -264,7 +249,7 @@ def test_production_active_artifacts_inference_readiness():
     bars = _create_mock_bars(n_bars=60)
     provider = MockMarketDataProvider(bars)
     service = PredictionService(provider=provider, models_dir=models_dir)
-    as_of = datetime(2026, 3, 2, tzinfo=timezone.utc)
+    as_of = datetime(2026, 3, 2, tzinfo=UTC)
 
     for model_name in ("xgboost", "lightgbm"):
         req = PredictionRequest(

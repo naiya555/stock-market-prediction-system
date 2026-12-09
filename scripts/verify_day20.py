@@ -21,11 +21,9 @@ Validates:
    - Highlights that cross-validation evidence does not guarantee commercial trading edge.
 """
 
+import sys
 from datetime import datetime, timedelta
 from pathlib import Path
-import sys
-
-import numpy as np
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):

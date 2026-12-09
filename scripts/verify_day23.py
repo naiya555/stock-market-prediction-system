@@ -15,10 +15,10 @@ Validates:
 5. Clean repository state preservation via try...finally artifact cleanup.
 """
 
-from datetime import datetime, timedelta, timezone
 import json
-from pathlib import Path
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -35,7 +35,6 @@ if str(project_root) not in sys.path:
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.prediction.contract import (
     PredictionRequest,
-    PredictionResult,
     PredictionStatus,
 )
 from app.prediction.service import (
@@ -55,7 +54,7 @@ def verify_day23() -> int:
     xgb_artifact = models_dir / "xgboost_direction.json"
     lgb_artifact = models_dir / "lightgbm_direction.txt"
 
-    end_date = datetime(2026, 10, 14, tzinfo=timezone.utc)
+    end_date = datetime(2026, 10, 14, tzinfo=UTC)
     provider = YFinanceProvider()
 
     try:

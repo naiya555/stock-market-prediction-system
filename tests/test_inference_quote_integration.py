@@ -12,10 +12,10 @@ Validates:
 9. FastAPI route serialization of quote_context in both standalone and ensemble modes.
 """
 
-from datetime import datetime, timedelta, timezone
-from pathlib import Path
-from typing import List, Optional, Sequence
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -23,8 +23,6 @@ from fastapi.testclient import TestClient
 
 from app.api.app import create_app
 from app.api.dependencies import (
-    get_db_connection,
-    get_ensemble_service,
     get_prediction_repository,
     get_prediction_service,
 )
@@ -32,7 +30,6 @@ from app.api.schemas import PredictionResponse, QuoteContextResponse
 from app.core.schemas import MarketOHLCV
 from app.market.providers.base import BaseMarketDataProvider
 from app.market.quote import (
-    DEFAULT_DELAY_DISCLAIMER,
     DataFreshnessStatus,
     LiveQuote,
 )
@@ -48,9 +45,8 @@ from app.prediction.ensemble import (
     EnsembleAgreement,
     EnsemblePredictionResult,
     EnsembleService,
-    TargetRange,
 )
-from app.prediction.service import MIN_WARMUP_BARS, PredictionService
+from app.prediction.service import PredictionService
 from app.training.feature_matrix import FEATURE_COLUMNS
 from app.training.xgboost_classifier import (
     XGBoostConfig,
@@ -61,10 +57,10 @@ from app.training.xgboost_classifier import (
 def _create_mock_bars(
     symbol: str = "RELIANCE",
     n_bars: int = 60,
-    start_date: datetime = datetime(2026, 1, 1, tzinfo=timezone.utc),
-) -> List[MarketOHLCV]:
+    start_date: datetime = datetime(2026, 1, 1, tzinfo=UTC),
+) -> list[MarketOHLCV]:
     """Generate synthetic OHLCV sequence satisfying physical candle geometry."""
-    bars: List[MarketOHLCV] = []
+    bars: list[MarketOHLCV] = []
     base_price = 2400.0
     for i in range(n_bars):
         ts = start_date + timedelta(days=i)
@@ -95,8 +91,8 @@ class MockQuoteAwareProvider(BaseMarketDataProvider):
     def __init__(
         self,
         records: Sequence[MarketOHLCV],
-        quote: Optional[LiveQuote] = None,
-        quote_error: Optional[Exception] = None,
+        quote: LiveQuote | None = None,
+        quote_error: Exception | None = None,
     ) -> None:
         self._records = list(records)
         self._quote = quote
@@ -113,10 +109,9 @@ class MockQuoteAwareProvider(BaseMarketDataProvider):
         start_date: datetime,
         end_date: datetime,
         interval: str = "1d",
-    ) -> List[MarketOHLCV]:
+    ) -> list[MarketOHLCV]:
         clean_sym = symbol.strip().upper()
-        if clean_sym.endswith(".NS"):
-            clean_sym = clean_sym[:-3]
+        clean_sym = clean_sym.removesuffix(".NS")
         return [
             r
             for r in self._records
@@ -302,7 +297,7 @@ def test_historical_mode_lookahead_bias_isolation(fitted_xgb_model: XGBoostDirec
     req = PredictionRequest(
         symbol="RELIANCE",
         model_name="xgboost",
-        as_of_date=datetime(2026, 2, 20, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 2, 20, tzinfo=UTC),
     )
     res = service.predict(req, preloaded_model=fitted_xgb_model)
 

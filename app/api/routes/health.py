@@ -4,8 +4,8 @@ Exposes application readiness and subsystem health diagnostics without disclosin
 internal secrets, filesystem paths, or credentials. Does not trigger slow LLM inference.
 """
 
-from datetime import datetime, timezone
 import logging
+from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends, status
 from fastapi.responses import JSONResponse
@@ -34,7 +34,7 @@ def get_health(
 ) -> JSONResponse:
     """Evaluate application health and dependency availability."""
     settings = get_settings()
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     dependencies = {}
     is_overall_healthy = True
 

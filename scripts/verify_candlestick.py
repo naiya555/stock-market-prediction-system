@@ -10,10 +10,9 @@ Validates:
 7. Explicit non-predictive baseline disclaimer.
 """
 
-from datetime import datetime
-import math
-from pathlib import Path
 import sys
+from datetime import datetime
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -29,7 +28,6 @@ if str(project_root) not in sys.path:
 
 from app.market.candlestick import (
     calculate_single_candlestick,
-    compute_candlestick_features,
 )
 from app.market.pipeline import run_market_data_pipeline
 from app.market.providers.yfinance_provider import YFinanceProvider
@@ -157,8 +155,8 @@ def verify_real_data_candlesticks() -> int:
                 return 1
 
     print(f"  [OK] Mathematical partition identity (body + upper + lower == range) verified on {len(candlesticks)} bars.")
-    print(f"  [OK] Ratio sum identity (body_ratio + upper_ratio + lower_ratio == 1.0) verified on all non-zero bars.")
-    print(f"  [OK] Close location within range bounds [0.0, 1.0] verified on all bars.")
+    print("  [OK] Ratio sum identity (body_ratio + upper_ratio + lower_ratio == 1.0) verified on all non-zero bars.")
+    print("  [OK] Close location within range bounds [0.0, 1.0] verified on all bars.")
     print(f"  [OK] Candle directions: Bullish={bullish_count}, Bearish={bearish_count}, Neutral={neutral_count}.")
 
     print("\nStep 4: Displaying 5 most recent sessions with calculated candlestick features:")
@@ -252,7 +250,7 @@ def verify_six_session_regression() -> int:
         print(f"ERROR: Expected 6 valid candle feature records, got {valid_candles}", file=sys.stderr)
         return 1
 
-    print(f"  [OK] 6-session regression verified: All 6 bars produced valid candlestick features.")
+    print("  [OK] 6-session regression verified: All 6 bars produced valid candlestick features.")
     for i, c in enumerate(candlesticks):
         dt = c.timestamp.strftime("%Y-%m-%d")
         print(f"    Session {i+1} ({dt}): O={c.open:.2f}, H={c.high:.2f}, L={c.low:.2f}, C={c.close:.2f} -> {c.candle_direction.upper()} (body={c.candle_body:+.2f}, range={c.candle_range:.2f})")

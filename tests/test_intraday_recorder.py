@@ -19,20 +19,20 @@ Verifies:
 16. Separation of synthetic fixtures from genuine captured observations
 """
 
-from datetime import date, datetime, time, timedelta
 import json
+from datetime import date, datetime, time, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
+
 import pandas as pd
 import pytest
-from zoneinfo import ZoneInfo
 
 from app.core.schemas import ValidationError
-from app.market.providers.yfinance_provider import YFinanceIntradayProvider
 from app.market.intraday import (
     IntradayCandle,
     IntradayInterval,
 )
+from app.market.providers.yfinance_provider import YFinanceIntradayProvider
 from app.market.recorder import (
     CandleProvenance,
     EvaluationReadinessStatus,
@@ -41,14 +41,12 @@ from app.market.recorder import (
     OperationalDiagnostics,
     RecordedCandleRecord,
     RecorderStatus,
-    SessionCaptureSummary,
     TestIntradayRecorderAdapter,
     check_evaluation_readiness,
 )
 from app.market.session import (
     IST,
     MarketSessionState,
-    NSE_HOLIDAYS_2026,
 )
 
 
@@ -1066,8 +1064,7 @@ class TestRecorderReliabilityAndOperationalDiagnostics:
             valid_records.append(rec)
 
         with open(archive_path, "w", encoding="utf-8") as f:
-            for r in valid_records:
-                f.write(json.dumps(r.to_dict()) + "\n")
+            f.writelines(json.dumps(r.to_dict()) + "\n" for r in valid_records)
             # Append 1 corrupted line
             f.write("{corrupt_trailing_line\n")
 

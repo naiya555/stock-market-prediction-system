@@ -7,6 +7,7 @@ Validates that:
 """
 
 from pathlib import Path
+
 import app
 import main
 

@@ -12,21 +12,20 @@ Validates:
 5. Concurrent retraining promotion serialization via re-entrant lock.
 """
 
-from datetime import datetime, timedelta
-from pathlib import Path
 import shutil
 import tempfile
 import threading
-from typing import Generator
-import pytest
+from collections.abc import Generator
+from pathlib import Path
+
 import numpy as np
 import pandas as pd
+import pytest
 
 from app.database.repository import PredictionRepository
 from app.training.retraining import (
     ModelReleaseStatus,
     ModelRetrainer,
-    RetrainingResult,
 )
 
 

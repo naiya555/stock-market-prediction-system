@@ -4,7 +4,7 @@ import csv
 import json
 import platform
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -19,11 +19,11 @@ from app.market.providers.yfinance_provider import YFinanceProvider
 from app.market.quality.integration import run_advisory_monitor
 from app.training.feature_matrix import INDEX_FEATURE_COLUMNS, assemble_feature_matrix
 from app.training.regression_phase5 import (
+    _regimes,
     audit_data,
     baseline_audit,
     feature_audit,
     uncertainty_audit,
-    _regimes,
 )
 
 OUTPUT = ROOT / "research" / "regression_phase5"
@@ -48,7 +48,7 @@ def load(symbol: str, end: datetime):
 
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    end = datetime.now(timezone.utc)
+    end = datetime.now(UTC)
     data_quality, regimes, baselines, uncertainty, feature_rows, comparisons = [], {}, {}, {}, [], []
     for symbol in SYMBOLS:
         pipeline, dataset = load(symbol, end)
@@ -139,7 +139,7 @@ def main() -> None:
     ])
     (OUTPUT / "REPORT.md").write_text("\n".join(report), encoding="utf-8")
     metadata = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "data_end": end.isoformat(),
         "symbols": SYMBOLS,
         "source": "existing YFinanceProvider and NiftyIndicesProvider via market pipeline",

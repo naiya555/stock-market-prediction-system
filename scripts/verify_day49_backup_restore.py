@@ -11,11 +11,9 @@ Verifies:
 """
 
 import hashlib
-import os
-from pathlib import Path
 import sqlite3
-import sys
 import tempfile
+from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
@@ -41,7 +39,7 @@ def run_drill():
     # Step 1: Pre-drill SHA-256 baseline
     db_hash_before = compute_sha256(dev_db_path)
     model_hash_before = compute_sha256(model_keep_path)
-    print(f"[1] Pre-Drill Protected File Hashes:")
+    print("[1] Pre-Drill Protected File Hashes:")
     print(f"    - data/predictions.db: {db_hash_before}")
     print(f"    - models/.gitkeep:     {model_hash_before}")
 
@@ -51,7 +49,7 @@ def run_drill():
         backup_db = temp_path / "backup_snapshot.db"
         restore_db = temp_path / "restored_verify.db"
 
-        print(f"\n[2] Setting up disposable isolated database in:")
+        print("\n[2] Setting up disposable isolated database in:")
         print(f"    {temp_path}")
 
         # Seed isolated database with production-like schema & WAL mode
@@ -94,7 +92,7 @@ def run_drill():
             print(f"    - Source DB created. WAL active: {wal_file.exists()}")
 
             # Step 3: Execute Online Backup (Section 5.2 / 5.4)
-            print(f"\n[3] Executing SQLite Online Backup to disposable backup destination...")
+            print("\n[3] Executing SQLite Online Backup to disposable backup destination...")
             bck_conn = sqlite3.connect(backup_db)
             try:
                 src_conn.backup(bck_conn)
@@ -105,7 +103,7 @@ def run_drill():
             src_conn.close()
 
         # Step 4: Run in-place integrity check on backup file (Section 5.4 step 2)
-        print(f"\n[4] Running PRAGMA integrity_check on backup snapshot...")
+        print("\n[4] Running PRAGMA integrity_check on backup snapshot...")
         bck_conn = sqlite3.connect(backup_db)
         try:
             integrity_result = bck_conn.execute("PRAGMA integrity_check;").fetchone()
@@ -115,7 +113,7 @@ def run_drill():
             bck_conn.close()
 
         # Step 5: Isolated dry-run restore drill (Section 5.4 step 3)
-        print(f"\n[5] Executing isolated dry-run restore into ephemeral verify database...")
+        print("\n[5] Executing isolated dry-run restore into ephemeral verify database...")
         restore_db.write_bytes(backup_db.read_bytes())
         print(f"    - Restored file created: {restore_db.name} ({restore_db.stat().st_size} bytes)")
 
@@ -138,7 +136,7 @@ def run_drill():
     # Step 7: Post-drill SHA-256 verification of protected files
     db_hash_after = compute_sha256(dev_db_path)
     model_hash_after = compute_sha256(model_keep_path)
-    print(f"\n[7] Post-Drill Protected File Hashes:")
+    print("\n[7] Post-Drill Protected File Hashes:")
     print(f"    - data/predictions.db: {db_hash_after}")
     print(f"    - models/.gitkeep:     {model_hash_after}")
 

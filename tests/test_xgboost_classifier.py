@@ -17,10 +17,9 @@ Tests:
 14. End-to-end training pipeline orchestration on synthetic FeatureMatrixDataset.
 """
 
-from datetime import datetime, timedelta
 import tempfile
+from datetime import datetime, timedelta
 from pathlib import Path
-import unittest.mock as mock
 
 import numpy as np
 import pandas as pd
@@ -39,7 +38,6 @@ from app.training.xgboost_classifier import (
     compute_classification_metrics,
     run_training_pipeline,
     split_chronological_holdout,
-    train_baseline_classifier,
 )
 
 

@@ -1,17 +1,16 @@
-import os
-from pathlib import Path
 import shutil
 import socket
 import tempfile
 import threading
 import time
+from pathlib import Path
 from unittest.mock import MagicMock, patch
+
 import pytest
 import requests
 import uvicorn
 
 from app.api.app import create_app
-from app.core.config import get_settings
 from scripts.run_local_staging import (
     StagingValidationReport,
     get_dev_db_fingerprint,
@@ -208,7 +207,11 @@ def test_prevent_windows_sleep_safety():
 
 def test_prevent_windows_sleep_successful_activation():
     """Verify successful activation on Windows when API succeeds and flags are accepted."""
-    from scripts.run_local_staging import ES_CONTINUOUS, ES_SYSTEM_REQUIRED, prevent_windows_sleep
+    from scripts.run_local_staging import (
+        ES_CONTINUOUS,
+        ES_SYSTEM_REQUIRED,
+        prevent_windows_sleep,
+    )
 
     mock_kernel32 = MagicMock()
     # Call 1 (prev state): 0x80000000; Call 2 (confirmed state): 0x80000001; Cleanup call: 0x80000000
@@ -217,17 +220,16 @@ def test_prevent_windows_sleep_successful_activation():
     mock_windll = MagicMock()
     mock_windll.kernel32 = mock_kernel32
 
-    with patch("sys.platform", "win32"):
-        with patch("ctypes.windll", mock_windll, create=True):
-            with prevent_windows_sleep() as active:
-                assert active is True
-                assert mock_kernel32.SetThreadExecutionState.call_count == 2
-                # Check arguments
-                mock_kernel32.SetThreadExecutionState.assert_any_call(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
+    with patch("sys.platform", "win32"), patch("ctypes.windll", mock_windll, create=True):
+        with prevent_windows_sleep() as active:
+            assert active is True
+            assert mock_kernel32.SetThreadExecutionState.call_count == 2
+            # Check arguments
+            mock_kernel32.SetThreadExecutionState.assert_any_call(ES_CONTINUOUS | ES_SYSTEM_REQUIRED)
 
-            # After exit, cleanup must restore ES_CONTINUOUS
-            assert mock_kernel32.SetThreadExecutionState.call_count == 3
-            mock_kernel32.SetThreadExecutionState.assert_called_with(ES_CONTINUOUS)
+        # After exit, cleanup must restore ES_CONTINUOUS
+        assert mock_kernel32.SetThreadExecutionState.call_count == 3
+        mock_kernel32.SetThreadExecutionState.assert_called_with(ES_CONTINUOUS)
 
 
 def test_prevent_windows_sleep_api_failure_zero_return():
@@ -240,13 +242,12 @@ def test_prevent_windows_sleep_api_failure_zero_return():
     mock_windll = MagicMock()
     mock_windll.kernel32 = mock_kernel32
 
-    with patch("sys.platform", "win32"):
-        with patch("ctypes.windll", mock_windll, create=True):
-            with prevent_windows_sleep() as active:
-                assert active is False
+    with patch("sys.platform", "win32"), patch("ctypes.windll", mock_windll, create=True):
+        with prevent_windows_sleep() as active:
+            assert active is False
 
-            # Cleanup should NOT be attempted when activation failed
-            assert mock_kernel32.SetThreadExecutionState.call_count == 1
+        # Cleanup should NOT be attempted when activation failed
+        assert mock_kernel32.SetThreadExecutionState.call_count == 1
 
 
 def test_prevent_windows_sleep_api_failure_flags_rejected():
@@ -260,13 +261,12 @@ def test_prevent_windows_sleep_api_failure_flags_rejected():
     mock_windll = MagicMock()
     mock_windll.kernel32 = mock_kernel32
 
-    with patch("sys.platform", "win32"):
-        with patch("ctypes.windll", mock_windll, create=True):
-            with prevent_windows_sleep() as active:
-                assert active is False
+    with patch("sys.platform", "win32"), patch("ctypes.windll", mock_windll, create=True):
+        with prevent_windows_sleep() as active:
+            assert active is False
 
-            # State was reset to ES_CONTINUOUS upon rejection
-            mock_kernel32.SetThreadExecutionState.assert_called_with(ES_CONTINUOUS)
+        # State was reset to ES_CONTINUOUS upon rejection
+        mock_kernel32.SetThreadExecutionState.assert_called_with(ES_CONTINUOUS)
 
 
 def test_prevent_windows_sleep_api_exception_handled():
@@ -279,10 +279,12 @@ def test_prevent_windows_sleep_api_exception_handled():
     mock_windll = MagicMock()
     mock_windll.kernel32 = mock_kernel32
 
-    with patch("sys.platform", "win32"):
-        with patch("ctypes.windll", mock_windll, create=True):
-            with prevent_windows_sleep() as active:
-                assert active is False
+    with (
+        patch("sys.platform", "win32"),
+        patch("ctypes.windll", mock_windll, create=True),
+        prevent_windows_sleep() as active,
+    ):
+        assert active is False
 
 
 @pytest.mark.parametrize("unsupported_platform", ["linux", "darwin", "freebsd"])
@@ -290,9 +292,8 @@ def test_prevent_windows_sleep_unsupported_platforms(unsupported_platform):
     """Verify non-Windows platforms safely yield False without invoking Windows APIs."""
     from scripts.run_local_staging import prevent_windows_sleep
 
-    with patch("sys.platform", unsupported_platform):
-        with prevent_windows_sleep() as active:
-            assert active is False
+    with patch("sys.platform", unsupported_platform), prevent_windows_sleep() as active:
+        assert active is False
 
 
 def test_prevent_windows_sleep_exception_propagation_and_cleanup():
@@ -305,16 +306,14 @@ def test_prevent_windows_sleep_exception_propagation_and_cleanup():
     mock_windll = MagicMock()
     mock_windll.kernel32 = mock_kernel32
 
-    with patch("sys.platform", "win32"):
-        with patch("ctypes.windll", mock_windll, create=True):
-            with pytest.raises(RuntimeError, match="interrupted_run_simulation"):
-                with prevent_windows_sleep() as active:
-                    assert active is True
-                    raise RuntimeError("interrupted_run_simulation")
+    with patch("sys.platform", "win32"), patch("ctypes.windll", mock_windll, create=True):
+        with pytest.raises(RuntimeError, match="interrupted_run_simulation"), prevent_windows_sleep() as active:
+            assert active is True
+            raise RuntimeError("interrupted_run_simulation")
 
-            # Cleanup must run even on unhandled exception
-            assert mock_kernel32.SetThreadExecutionState.call_count == 3
-            mock_kernel32.SetThreadExecutionState.assert_called_with(ES_CONTINUOUS)
+        # Cleanup must run even on unhandled exception
+        assert mock_kernel32.SetThreadExecutionState.call_count == 3
+        mock_kernel32.SetThreadExecutionState.assert_called_with(ES_CONTINUOUS)
 
 
 def test_interruption_and_suspension_detection_classification():
@@ -383,6 +382,7 @@ def test_create_worker_session_pooling_and_zero_retries():
 def test_thread_worker_session_reuse_and_isolation():
     """Verify distinct worker threads have distinct sessions and reuse them across calls."""
     from concurrent.futures import ThreadPoolExecutor
+
     from scripts.staging_soak_test import create_worker_session
 
     thread_sessions = {}
@@ -412,6 +412,7 @@ def test_thread_worker_session_reuse_and_isolation():
 def test_response_and_session_cleanup_on_success_and_exception():
     """Verify response.content is consumed, response.close() is called, and failures are not 2xx."""
     from unittest.mock import MagicMock
+
     from scripts.staging_soak_test import execute_request_external
 
     mock_session = MagicMock()
@@ -480,7 +481,6 @@ def test_failed_sleep_guard_cannot_certify_uninterrupted_soak_run():
         sleep_prevention_active=False,  # Sleep guard failed!
     )
     duration_seconds = 600.0
-    total_elapsed = 600.5
     report.monotonic_start = 100.0
     report.monotonic_end = 700.5
 
@@ -489,13 +489,12 @@ def test_failed_sleep_guard_cannot_certify_uninterrupted_soak_run():
             report.is_interrupted = True
             report.interruption_reason = f"Host suspension detected: {report.suspension_gap_seconds:.1f}s sleep gap"
             report.errors.append(f"INCOMPLETE RUN: {report.interruption_reason}")
-        elif duration_seconds is not None:
-            if not report.sleep_prevention_active:
-                report.is_interrupted = True
-                report.interruption_reason = (
-                    "Sleep prevention failed to activate on Windows host; cannot certify sustained run as uninterrupted"
-                )
-                report.errors.append(f"INCOMPLETE RUN: {report.interruption_reason}")
+        elif duration_seconds is not None and not report.sleep_prevention_active:
+            report.is_interrupted = True
+            report.interruption_reason = (
+                "Sleep prevention failed to activate on Windows host; cannot certify sustained run as uninterrupted"
+            )
+            report.errors.append(f"INCOMPLETE RUN: {report.interruption_reason}")
 
     assert report.is_interrupted is True
     assert "Sleep prevention failed to activate" in report.interruption_reason

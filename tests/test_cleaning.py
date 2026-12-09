@@ -13,12 +13,13 @@ Validates:
 - MarketOHLCV contract compatibility
 """
 
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
+
 import pytest
 
 from app.core.schemas import MarketOHLCV
-from app.market import CleaningResult, CleaningSummary, clean_market_data
+from app.market import CleaningSummary, clean_market_data
 
 KOLKATA = ZoneInfo("Asia/Kolkata")
 
@@ -268,7 +269,7 @@ def test_timestamp_and_timezone_normalization():
     # Aware UTC timestamp corresponding to 2026-09-02 05:30 IST
     utc_bar = MarketOHLCV(
         symbol="BHARTIARTL",
-        timestamp=datetime(2026, 9, 2, 0, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 9, 2, 0, 0, tzinfo=UTC),
         open=1865.0,
         high=1880.0,
         low=1860.0,

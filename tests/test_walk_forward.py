@@ -15,28 +15,21 @@ Validates:
 """
 
 from datetime import datetime, timedelta
-from typing import List
 
 import numpy as np
 import pandas as pd
 import pytest
 
-from app.core.schemas import MarketOHLCV
 from app.training.feature_matrix import (
     FEATURE_COLUMNS,
     FeatureMatrixDataset,
-    assemble_feature_matrix,
 )
-from app.training.lightgbm_classifier import HAS_LIGHTGBM
 from app.training.walk_forward import (
-    WalkForwardFoldEvaluation,
-    WalkForwardFoldSplit,
     WalkForwardReport,
     WalkForwardStrategySummary,
     evaluate_walk_forward,
     generate_walk_forward_splits,
 )
-from app.training.xgboost_classifier import compute_classification_metrics
 
 
 @pytest.fixture
@@ -434,7 +427,7 @@ def test_walk_forward_no_fabricated_metrics_on_skipped_evaluation() -> None:
 
     # fold_breakdown_table must render SKIP for fold 1 rather than 0.0%
     breakdown_tbl = report.fold_breakdown_table()
-    fold1_line = [line for line in breakdown_tbl.splitlines() if line.startswith("| 1 |")][0]
+    fold1_line = next(line for line in breakdown_tbl.splitlines() if line.startswith("| 1 |"))
     assert "SKIP" in fold1_line
     assert "0.0%" not in fold1_line
 

@@ -6,12 +6,12 @@ Enforces point-in-time temporal integrity, provenance tracking, and explicit
 separation between publication time, announcement time, effective time, and ingestion time.
 """
 
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from enum import Enum
 import hashlib
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from dataclasses import dataclass, field
+from datetime import datetime
+from enum import Enum
+from typing import Any
 from urllib.parse import urlparse
 
 from app.core.schemas import ValidationError
@@ -39,9 +39,9 @@ class StructuredEventValue:
     metric_name: str
     value: float
     unit: str
-    prior_value: Optional[float] = None
-    change: Optional[float] = None
-    reference_period: Optional[str] = None
+    prior_value: float | None = None
+    change: float | None = None
+    reference_period: str | None = None
 
     def __post_init__(self) -> None:
         if not self.metric_name or not self.metric_name.strip():
@@ -79,7 +79,7 @@ class StructuredEventValue:
             ref = self.reference_period.strip()
             object.__setattr__(self, "reference_period", ref if ref else None)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize structured value to dictionary."""
         return {
             "metric_name": self.metric_name,
@@ -100,18 +100,18 @@ class MacroEvent:
     event_type: str
     source_org: str
     ingested_at: datetime
-    published_at: Optional[datetime] = None
-    announced_at: Optional[datetime] = None
-    effective_at: Optional[datetime] = None
-    url: Optional[str] = None
-    affected_sectors: Tuple[str, ...] = field(default_factory=tuple)
-    affected_symbols: Tuple[str, ...] = field(default_factory=tuple)
-    structured_value: Optional[StructuredEventValue] = None
-    summary: Optional[str] = None
+    published_at: datetime | None = None
+    announced_at: datetime | None = None
+    effective_at: datetime | None = None
+    url: str | None = None
+    affected_sectors: tuple[str, ...] = field(default_factory=tuple)
+    affected_symbols: tuple[str, ...] = field(default_factory=tuple)
+    structured_value: StructuredEventValue | None = None
+    summary: str | None = None
     provider: str = "generic"
     is_verified: bool = True
     event_id: str = ""
-    raw_metadata: Dict[str, Any] = field(default_factory=dict)
+    raw_metadata: dict[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
         # Validate title
@@ -207,7 +207,7 @@ class MacroEvent:
         # Normalize affected_symbols tuple
         def _norm_sym(s: str) -> str:
             clean = s.strip().upper()
-            if clean.endswith(".NS") or clean.endswith(".BO"):
+            if clean.endswith((".NS", ".BO")):
                 return clean.rsplit(".", 1)[0]
             return clean
 
@@ -228,9 +228,8 @@ class MacroEvent:
             )
 
         # Validate structured_value type if present
-        if self.structured_value is not None:
-            if not isinstance(self.structured_value, StructuredEventValue):
-                raise ValidationError("structured_value must be a StructuredEventValue instance")
+        if self.structured_value is not None and not isinstance(self.structured_value, StructuredEventValue):
+            raise ValidationError("structured_value must be a StructuredEventValue instance")
 
         # Generate deterministic event_id if not supplied
         if not self.event_id or not self.event_id.strip():
@@ -264,7 +263,7 @@ class MacroEvent:
             return self.announced_at
         return self.ingested_at
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize event to flat dictionary for storage, logging, and downstream processing."""
         return {
             "event_id": self.event_id,
@@ -301,10 +300,10 @@ class ExternalMarketObservation:
     ingested_at: datetime
     close: float
     unit: str
-    open: Optional[float] = None
-    high: Optional[float] = None
-    low: Optional[float] = None
-    daily_return: Optional[float] = None
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
+    daily_return: float | None = None
     source: str = "yfinance"
     observation_id: str = ""
 
@@ -375,7 +374,7 @@ class ExternalMarketObservation:
             event_id=self.observation_id,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize observation to flat dictionary."""
         return {
             "observation_id": self.observation_id,

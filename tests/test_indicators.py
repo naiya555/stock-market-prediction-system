@@ -10,23 +10,21 @@ Validates:
 - Integration via compute_moving_averages and MovingAverageFeatures container.
 """
 
-from datetime import datetime, timedelta, timezone
-import math
+from datetime import UTC, datetime, timedelta
+
 import pytest
 
 from app.core.schemas import MarketOHLCV
 from app.market.indicators import (
-    BollingerBandsSeries,
-    MACDSeries,
     MovingAverageFeatures,
+    calculate_atr,
     calculate_bollinger_bands,
     calculate_ema,
     calculate_macd,
+    calculate_roc,
     calculate_rsi,
     calculate_sma,
     calculate_true_range,
-    calculate_atr,
-    calculate_roc,
     compute_moving_averages,
     compute_technical_indicators,
 )
@@ -40,7 +38,7 @@ def _make_bar(
     """Helper to generate valid canonical MarketOHLCV bars."""
     return MarketOHLCV(
         symbol=symbol,
-        timestamp=datetime(2026, 9, 1, 10, 0, tzinfo=timezone.utc) + timedelta(days=day - 1),
+        timestamp=datetime(2026, 9, 1, 10, 0, tzinfo=UTC) + timedelta(days=day - 1),
         open=close,
         high=close * 1.02,
         low=close * 0.98,
@@ -1179,7 +1177,7 @@ def test_true_range_known_calculation():
     bars = [
         MarketOHLCV(
             symbol="BHARTIARTL",
-            timestamp=datetime(2026, 9, 1, 10, 0, tzinfo=timezone.utc) + timedelta(days=i),
+            timestamp=datetime(2026, 9, 1, 10, 0, tzinfo=UTC) + timedelta(days=i),
             open=closes[i],
             high=highs[i],
             low=lows[i],

@@ -5,15 +5,14 @@ contains sufficient, reliable, point-in-time historical data to evaluate ML-only
 against an LLM-assisted or blended approach.
 """
 
-from dataclasses import asdict, dataclass, field
-from enum import Enum
 import json
-from pathlib import Path
 import sqlite3
-from typing import Any, Dict, List, Optional
+from dataclasses import asdict, dataclass
+from enum import Enum
+from pathlib import Path
+from typing import Any
 
 from app.core.logging_config import get_logger
-from app.market.instruments import INSTRUMENT_REGISTRY, resolve_canonical_symbol
 
 logger = get_logger(__name__)
 
@@ -33,8 +32,8 @@ class DatasetInventoryItem:
     name: str
     storage_location: str
     instrument_or_topic: str
-    earliest_timestamp: Optional[str]
-    latest_timestamp: Optional[str]
+    earliest_timestamp: str | None
+    latest_timestamp: str | None
     record_count: int
     missing_count: int
     duplicate_count: int
@@ -44,7 +43,7 @@ class DatasetInventoryItem:
     readiness_status: ReadinessStatus
     notes: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize inventory item to dictionary."""
         d = asdict(self)
         d["readiness_status"] = self.readiness_status.value
@@ -55,16 +54,16 @@ class DatasetInventoryItem:
 class HistoricalReadinessReport:
     """Consolidated assessment of repository historical evaluation data-readiness."""
 
-    inventory: List[DatasetInventoryItem]
+    inventory: list[DatasetInventoryItem]
     ml_evaluation_readiness: ReadinessStatus
     llm_evaluation_readiness: ReadinessStatus
     blended_evaluation_readiness: ReadinessStatus
     reproducible_ml_sessions: int
-    reproducible_ml_models: List[str]
-    missing_prerequisites: List[str]
-    recommended_next_steps: List[str]
+    reproducible_ml_models: list[str]
+    missing_prerequisites: list[str]
+    recommended_next_steps: list[str]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize readiness report to dictionary."""
         return {
             "inventory": [item.to_dict() for item in self.inventory],
@@ -79,7 +78,7 @@ class HistoricalReadinessReport:
 
 
 def audit_repository_data_readiness(
-    root_dir: Optional[Path] = None,
+    root_dir: Path | None = None,
 ) -> HistoricalReadinessReport:
     """Audit repository datasets, databases, and providers for historical evaluation readiness.
 
@@ -94,7 +93,7 @@ def audit_repository_data_readiness(
     models_dir = base_dir / "models"
     db_path = data_dir / "predictions.db"
 
-    inventory: List[DatasetInventoryItem] = []
+    inventory: list[DatasetInventoryItem] = []
 
     # 1. Audit SQLite Predictions Database (read-only mode)
     if db_path.is_file():
@@ -134,7 +133,7 @@ def audit_repository_data_readiness(
     # 2. Audit Model Artifacts and Verification Metadata
     model_meta_file = models_dir / "model_metadata.json"
     reproducible_count = 0
-    reproducible_models: List[str] = []
+    reproducible_models: list[str] = []
 
     if model_meta_file.is_file():
         try:
@@ -169,8 +168,6 @@ def audit_repository_data_readiness(
             logger.error("Failed to read %s: %s", model_meta_file, exc)
 
     # 3. Audit Local News / Context Archives
-    news_cache_dir = data_dir / "cache"
-    news_raw_dir = data_dir / "raw"
     historical_news_files = list(data_dir.glob("**/*.jsonl")) + list(data_dir.glob("**/*.csv")) + list(data_dir.glob("**/*.parquet"))
 
     inventory.append(

@@ -7,14 +7,12 @@ into canonical MacroEvent records.
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import List, Optional
 
 from app.events.schemas import MacroEvent
 
 
 class EventProviderError(RuntimeError):
     """Raised when an external event source communication, HTTP request, or parsing fails."""
-    pass
 
 
 class BaseEventProvider(ABC):
@@ -29,15 +27,14 @@ class BaseEventProvider(ABC):
     @abstractmethod
     def name(self) -> str:
         """Return the unique provider identifier (e.g., 'rbi_rss_provider')."""
-        pass
 
     @abstractmethod
     def fetch_events(
         self,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-    ) -> List[MacroEvent]:
+    ) -> list[MacroEvent]:
         """Fetch and normalize event records from the source.
 
         Args:
@@ -52,4 +49,3 @@ class BaseEventProvider(ABC):
         Raises:
             EventProviderError: If remote provider fails, is rate-limited, or returns unparseable content.
         """
-        pass

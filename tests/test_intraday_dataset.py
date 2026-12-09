@@ -18,14 +18,12 @@ Covers:
 """
 
 from datetime import date, datetime, timedelta
-import math
+
 import pytest
 
 from app.market.intraday import (
     IntradayCandle,
-    IntradayDatasetObservation,
     IntradayInterval,
-    IntradaySplit,
     IntradayTargetStatus,
     assemble_intraday_dataset,
     compute_intraday_features,
@@ -104,7 +102,6 @@ def test_observation_timestamp_sequencing():
 
 def test_target_label_alignment_and_return():
     """Verify exact hand-calculated forward returns and binary direction labels."""
-    day = date(2026, 10, 15)
     start_time = datetime(2026, 10, 15, 9, 15, tzinfo=IST)
     
     # Prices: 100, 105, 110, 102, 100, 120
@@ -158,7 +155,6 @@ def test_target_label_alignment_and_return():
 
 def test_equal_price_handling():
     """Zero return (equal price) must map deterministically to direction DOWN / 0 (not up)."""
-    day = date(2026, 10, 15)
     start_time = datetime(2026, 10, 15, 9, 15, tzinfo=IST)
     # Bar 0: 100, Bar 1: 100
     candles = [
@@ -200,7 +196,6 @@ def test_feature_columns_contain_no_future_data():
 
 def test_missing_intermediate_or_target_candle_quarantine():
     """If a gap occurs in intraday feed within horizon, target must be quarantined."""
-    day = date(2026, 10, 15)
     start_time = datetime(2026, 10, 15, 9, 15, tzinfo=IST)
     
     # 5-minute candles:
@@ -273,7 +268,6 @@ def test_session_boundary_no_cross_overnight_labels():
 
 def test_missing_volume_preservation():
     """Missing volume must be preserved as None in VWAP and features, never fabricated."""
-    day = date(2026, 10, 15)
     start_time = datetime(2026, 10, 15, 9, 15, tzinfo=IST)
     candles = [
         _make_candle("WIPRO", start_time, 500.0, volume=None),
@@ -286,7 +280,6 @@ def test_missing_volume_preservation():
 
 def test_cross_instrument_rejection():
     """Passing candles for multiple symbols must raise ValueError."""
-    day = date(2026, 10, 15)
     start_time = datetime(2026, 10, 15, 9, 15, tzinfo=IST)
     candles = [
         _make_candle("TCS", start_time, 3500.0),

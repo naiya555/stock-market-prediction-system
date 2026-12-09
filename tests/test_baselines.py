@@ -16,13 +16,13 @@ Tests:
 """
 
 from datetime import datetime, timedelta
+
 import numpy as np
 import pandas as pd
 import pytest
 
 from app.training.baselines import (
     BaselineComparisonReport,
-    BaselineComparisonRow,
     MajorityClassClassifier,
     RandomClassifier,
     evaluate_baseline_comparison,

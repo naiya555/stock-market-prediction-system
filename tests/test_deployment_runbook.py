@@ -10,21 +10,19 @@ Validates:
 
 import hashlib
 import os
-from pathlib import Path
 import sqlite3
 import tempfile
 import threading
 import time
-from typing import Generator
+from pathlib import Path
 from unittest.mock import patch
 
-from fastapi.testclient import TestClient
 import pytest
 import uvicorn
+from fastapi.testclient import TestClient
 
 from app.api.app import create_app
 from app.core.config import get_settings
-from app.database.connection import create_connection
 from app.database.repository import PredictionRepository
 from scripts.staging_soak_test import (
     execute_request_external,
@@ -35,9 +33,11 @@ from scripts.staging_soak_test import (
 def test_production_configuration_strict_validation():
     """Verify production startup rejects invalid CORS, insecure HTTP, and debug flags."""
     # 1. Reject wildcard CORS in production
-    with patch.dict(os.environ, {"APP_ENV": "production", "APP_CORS_ORIGINS": "*", "APP_DEBUG": "false"}):
-        with pytest.raises(ValueError, match="Wildcard CORS origin"):
-            get_settings(reload=True)
+    with (
+        patch.dict(os.environ, {"APP_ENV": "production", "APP_CORS_ORIGINS": "*", "APP_DEBUG": "false"}),
+        pytest.raises(ValueError, match="Wildcard CORS origin"),
+    ):
+        get_settings(reload=True)
 
     # 2. Reject debug mode in production
     with patch.dict(os.environ, {"APP_ENV": "production", "APP_CORS_ORIGINS": "https://trading.myfirm.in", "APP_DEBUG": "true"}):

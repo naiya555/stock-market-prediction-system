@@ -4,10 +4,10 @@ Provides connection factory with WAL mode, foreign key enforcement,
 busy timeout handling, and transactional session context management.
 """
 
+import sqlite3
+from collections.abc import Generator
 from contextlib import contextmanager
 from pathlib import Path
-import sqlite3
-from typing import Generator, Optional, Union
 
 from app.core.config import get_settings
 
@@ -19,7 +19,7 @@ def get_default_db_path() -> Path:
 
 
 def create_connection(
-    db_path: Optional[Union[str, Path]] = None,
+    db_path: str | Path | None = None,
     timeout: float = 10.0,
     check_same_thread: bool = False,
 ) -> sqlite3.Connection:
@@ -58,8 +58,8 @@ def create_connection(
 
 @contextmanager
 def db_session(
-    db_path: Optional[Union[str, Path]] = None,
-    existing_conn: Optional[sqlite3.Connection] = None,
+    db_path: str | Path | None = None,
+    existing_conn: sqlite3.Connection | None = None,
 ) -> Generator[sqlite3.Connection, None, None]:
     """Context manager providing a transactional database connection.
 

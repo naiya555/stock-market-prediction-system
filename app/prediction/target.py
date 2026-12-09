@@ -31,11 +31,12 @@ Leakage-Safe Temporal Invariant:
     Future closes and future returns must NEVER be included as input features.
 """
 
+import math
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.core.schemas import MarketOHLCV
@@ -70,21 +71,21 @@ class TargetObservation:
     symbol: str
     timestamp: datetime
     current_close: float
-    next_timestamp: Optional[datetime]
-    next_close: Optional[float]
-    target_return: Optional[float]
-    target_direction: Optional[str]
-    target_binary: Optional[int]
+    next_timestamp: datetime | None
+    next_close: float | None
+    target_return: float | None
+    target_direction: str | None
+    target_binary: int | None
 
     @property
-    def is_up(self) -> Optional[bool]:
+    def is_up(self) -> bool | None:
         """Whether the forward return is strictly positive."""
         if self.target_direction is None:
             return None
         return self.target_direction == DirectionTarget.UP
 
     @property
-    def is_down(self) -> Optional[bool]:
+    def is_down(self) -> bool | None:
         """Whether the forward return is zero or negative."""
         if self.target_direction is None:
             return None
@@ -95,7 +96,7 @@ class TargetObservation:
         """Whether this observation has a valid, non-missing outcome target."""
         return self.target_direction is not None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert target observation to a flat dictionary for tabular datasets."""
         return {
             "symbol": self.symbol,
@@ -109,7 +110,7 @@ class TargetObservation:
         }
 
 
-def calculate_forward_return(current_close: float, next_close: float) -> Optional[float]:
+def calculate_forward_return(current_close: float, next_close: float) -> float | None:
     """Calculate single-step forward close-to-close return: close[t+1] / close[t] - 1.
 
     Rules:
@@ -125,8 +126,8 @@ def calculate_forward_return(current_close: float, next_close: float) -> Optiona
 
 
 def classify_forward_direction(
-    target_return: Optional[float],
-) -> Tuple[Optional[str], Optional[int]]:
+    target_return: float | None,
+) -> tuple[str | None, int | None]:
     """Classify forward return into binary direction ('UP' or 'DOWN') and binary integer (1 or 0).
 
     Rules:
@@ -144,7 +145,7 @@ def classify_forward_direction(
 
 def compute_target_series(
     closes: Sequence[float],
-) -> Tuple[List[Optional[float]], List[Optional[str]], List[Optional[int]]]:
+) -> tuple[list[float | None], list[str | None], list[int | None]]:
     """Compute forward returns and binary targets from a chronological price sequence.
 
     For an input series of length N:
@@ -156,9 +157,9 @@ def compute_target_series(
     if n == 0:
         return [], [], []
 
-    returns: List[Optional[float]] = []
-    directions: List[Optional[str]] = []
-    binaries: List[Optional[int]] = []
+    returns: list[float | None] = []
+    directions: list[str | None] = []
+    binaries: list[int | None] = []
 
     for t in range(n - 1):
         ret = calculate_forward_return(closes[t], closes[t + 1])
@@ -177,7 +178,7 @@ def compute_target_series(
 
 def generate_direction_targets(
     records: Sequence[MarketOHLCV],
-) -> List[TargetObservation]:
+) -> list[TargetObservation]:
     """Generate aligned TargetObservation objects from a sequence of MarketOHLCV records.
 
     Behavior & Guarantees:
@@ -193,11 +194,11 @@ def generate_direction_targets(
         return []
 
     # Group records by symbol
-    by_symbol: Dict[str, List[MarketOHLCV]] = defaultdict(list)
+    by_symbol: dict[str, list[MarketOHLCV]] = defaultdict(list)
     for r in records:
         by_symbol[r.symbol].append(r)
 
-    results: List[TargetObservation] = []
+    results: list[TargetObservation] = []
 
     for symbol, sym_records in by_symbol.items():
         # Ensure chronological ordering

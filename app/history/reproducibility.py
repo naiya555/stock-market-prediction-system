@@ -8,24 +8,22 @@ Audits, recomputes, and verifies the 240-session BHARTIARTL out-of-sample ML bas
 5. Verifies run-to-run determinism and checks against committed model metadata.
 """
 
-from dataclasses import asdict, dataclass
-from datetime import datetime, timedelta, timezone
-from enum import Enum
 import json
-import math
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime, timedelta
+from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any
+
 import numpy as np
-import pandas as pd
 
 from app.core.logging_config import get_logger
-from app.market.pipeline import MarketDataPipelineResult, run_market_data_pipeline
+from app.market.pipeline import run_market_data_pipeline
 from app.market.providers.base import BaseMarketDataProvider
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.training.baselines import MajorityClassClassifier
 from app.training.feature_matrix import (
-    FEATURE_COLUMNS,
-    FeatureMatrixDataset,
     assemble_feature_matrix,
     validate_feature_matrix_isolation,
 )
@@ -34,7 +32,6 @@ from app.training.retraining import ModelRetrainer
 from app.training.xgboost_classifier import (
     HAS_XGBOOST,
     ChronologicalSplitResult,
-    ClassificationMetrics,
     XGBoostDirectionClassifier,
     compute_classification_metrics,
     split_chronological_holdout,
@@ -43,7 +40,7 @@ from app.training.xgboost_classifier import (
 logger = get_logger(__name__)
 
 # Canonical training snapshot cutoff timestamp from Day 51 (2026-10-21T17:16:42Z)
-CANONICAL_TRAIN_CUTOFF_UTC = datetime(2026, 10, 21, 17, 16, 42, tzinfo=timezone.utc)
+CANONICAL_TRAIN_CUTOFF_UTC = datetime(2026, 10, 21, 17, 16, 42, tzinfo=UTC)
 CANONICAL_LOOKBACK_DAYS = 1825
 
 
@@ -68,18 +65,18 @@ class ModelEvaluationRun:
     precision_down: float
     recall_down: float
     f1_down: float
-    brier_score: Optional[float]
-    confusion_matrix: List[List[int]]  # [[TN, FP], [FN, TP]]
+    brier_score: float | None
+    confusion_matrix: list[list[int]]  # [[TN, FP], [FN, TP]]
     true_positives: int
     true_negatives: int
     false_positives: int
     false_negatives: int
-    mean_predicted_prob_up: Optional[float]
-    min_predicted_prob_up: Optional[float]
-    max_predicted_prob_up: Optional[float]
-    prob_std: Optional[float]
+    mean_predicted_prob_up: float | None
+    min_predicted_prob_up: float | None
+    max_predicted_prob_up: float | None
+    prob_std: float | None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize evaluation run to dictionary."""
         return asdict(self)
 
@@ -102,7 +99,7 @@ class TemporalAlignmentAudit:
     zero_overlap_verified: bool
     feature_isolation_verified: bool
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize temporal alignment audit to dictionary."""
         return asdict(self)
 
@@ -114,16 +111,16 @@ class BaselineReproducibilityReport:
     symbol: str
     status: BaselineReproducibilityStatus
     temporal_audit: TemporalAlignmentAudit
-    class_distribution: Dict[str, int]
+    class_distribution: dict[str, int]
     majority_baseline: ModelEvaluationRun
-    xgboost_metrics: Optional[ModelEvaluationRun]
-    lightgbm_metrics: Optional[ModelEvaluationRun]
+    xgboost_metrics: ModelEvaluationRun | None
+    lightgbm_metrics: ModelEvaluationRun | None
     metadata_match_verified: bool
     run_to_run_identical: bool
-    discrepancies: List[str]
-    notes: List[str]
+    discrepancies: list[str]
+    notes: list[str]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize report to dictionary."""
         return {
             "symbol": self.symbol,
@@ -144,7 +141,7 @@ def compute_model_run_metrics(
     model_name: str,
     y_true: Sequence[int],
     y_pred: Sequence[int],
-    y_prob_up: Optional[Sequence[float]] = None,
+    y_prob_up: Sequence[float] | None = None,
 ) -> ModelEvaluationRun:
     """Compute comprehensive classification and probability metrics for a model run."""
     clf_metrics = compute_classification_metrics(y_true, y_pred)
@@ -222,13 +219,13 @@ def audit_temporal_alignment(split: ChronologicalSplitResult) -> TemporalAlignme
 
 def run_single_reproducibility_evaluation(
     symbol: str = "BHARTIARTL",
-    provider: Optional[BaseMarketDataProvider] = None,
-    cutoff_time: Optional[datetime] = None,
-    models_dir: Optional[Union[str, Path]] = None,
+    provider: BaseMarketDataProvider | None = None,
+    cutoff_time: datetime | None = None,
+    models_dir: str | Path | None = None,
     lookback_days: int = CANONICAL_LOOKBACK_DAYS,
     test_ratio: float = 0.2,
     embargo_sessions: int = 1,
-) -> Tuple[TemporalAlignmentAudit, Dict[str, Any], Dict[str, ModelEvaluationRun]]:
+) -> tuple[TemporalAlignmentAudit, dict[str, Any], dict[str, ModelEvaluationRun]]:
     """Execute a single end-to-end evaluation pass against active persisted models."""
     prov = provider or YFinanceProvider()
     c_time = cutoff_time or CANONICAL_TRAIN_CUTOFF_UTC
@@ -264,7 +261,7 @@ def run_single_reproducibility_evaluation(
     maj_probs = maj_clf.predict_proba(split.X_test)[:, 1]
     maj_run = compute_model_run_metrics("majority_baseline", split.y_test, maj_preds, maj_probs)
 
-    runs: Dict[str, ModelEvaluationRun] = {"majority_baseline": maj_run}
+    runs: dict[str, ModelEvaluationRun] = {"majority_baseline": maj_run}
 
     # Step 6: Evaluate XGBoost active artifact
     xgb_path = m_dir / "xgboost_direction.json"
@@ -288,22 +285,14 @@ def run_single_reproducibility_evaluation(
         "total": len(split.y_test),
     }
 
-    raw_outputs = {
-        "y_test": split.y_test.to_numpy(),
-        "maj_preds": maj_preds,
-        "maj_probs": maj_probs,
-        "xgb_preds": runs["xgboost"].confusion_matrix if "xgboost" in runs else None,
-        "lgb_preds": runs["lightgbm"].confusion_matrix if "lightgbm" in runs else None,
-    }
-
     return temporal_audit, class_dist, runs
 
 
 def audit_baseline_reproducibility(
     symbol: str = "BHARTIARTL",
-    provider: Optional[BaseMarketDataProvider] = None,
-    cutoff_time: Optional[datetime] = None,
-    models_dir: Optional[Union[str, Path]] = None,
+    provider: BaseMarketDataProvider | None = None,
+    cutoff_time: datetime | None = None,
+    models_dir: str | Path | None = None,
 ) -> BaselineReproducibilityReport:
     """Perform complete reproducibility and temporal leakage audit with run comparison."""
     m_dir = Path(models_dir) if models_dir else Path("models")
@@ -334,8 +323,8 @@ def audit_baseline_reproducibility(
         and runs_1.get("lightgbm") == runs_2.get("lightgbm")
     )
 
-    discrepancies: List[str] = []
-    notes: List[str] = []
+    discrepancies: list[str] = []
+    notes: list[str] = []
 
     # Check against model_metadata.json if present
     metadata_match = True

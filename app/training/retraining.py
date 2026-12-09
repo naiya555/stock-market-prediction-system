@@ -9,22 +9,22 @@ Enforces ADR 10 (Controlled, Gated Model Retraining):
 - Complete audit trails (versions, cutoffs, metrics, and gate outcomes) are persisted to SQLite.
 """
 
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from enum import Enum
 import json
 import math
 import os
-from pathlib import Path
 import shutil
 import threading
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 import uuid
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from enum import Enum
+from pathlib import Path
+from typing import Any
 
-import numpy as np
 import pandas as pd
 
-from app.core.logging_config import get_logger, sanitize_log_field
+from app.core.logging_config import get_logger
 from app.database.repository import PredictionRepository
 from app.training.baselines import MajorityClassClassifier
 from app.training.lightgbm_classifier import (
@@ -61,7 +61,7 @@ class ValidationGateResult:
     threshold: Any
     message: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert gate result to dictionary."""
         return asdict(self)
 
@@ -79,14 +79,14 @@ class RetrainingResult:
     evaluation_sample_count: int
     training_cutoff_date: str
     evaluation_cutoff_date: str
-    metrics: Dict[str, Any]
-    gate_results: List[ValidationGateResult]
-    rejection_reason: Optional[str]
+    metrics: dict[str, Any]
+    gate_results: list[ValidationGateResult]
+    rejection_reason: str | None
     candidate_artifact_path: str
-    active_artifact_path: Optional[str]
+    active_artifact_path: str | None
     is_promoted: bool
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert retraining result to serializable dictionary."""
         data = asdict(self)
         data["status"] = self.status.value
@@ -105,8 +105,8 @@ class ModelRetrainer:
 
     def __init__(
         self,
-        repository: Optional[PredictionRepository] = None,
-        models_dir: Optional[Union[str, Path]] = None,
+        repository: PredictionRepository | None = None,
+        models_dir: str | Path | None = None,
     ) -> None:
         """Initialize retrainer with repository and models directory."""
         self.repository = repository
@@ -120,7 +120,7 @@ class ModelRetrainer:
         self.candidates_dir.mkdir(parents=True, exist_ok=True)
         self.archive_dir.mkdir(parents=True, exist_ok=True)
 
-    def _get_active_artifact_path(self, model_name: str, symbol: Optional[str] = None) -> Path:
+    def _get_active_artifact_path(self, model_name: str, symbol: str | None = None) -> Path:
         """Return canonical production artifact path for a model, specific to symbol if non-BHARTIARTL."""
         clean_name = model_name.strip().lower()
         ext = "json" if clean_name == "xgboost" else ("txt" if clean_name == "lightgbm" else "bin")
@@ -139,13 +139,13 @@ class ModelRetrainer:
     def validate_chronological_ordering(
         training_cutoff_date: str,
         evaluation_cutoff_date: str,
-        X_train: Optional[pd.DataFrame] = None,
-        X_val: Optional[pd.DataFrame] = None,
-    ) -> Tuple[bool, str]:
+        X_train: pd.DataFrame | None = None,
+        X_val: pd.DataFrame | None = None,
+    ) -> tuple[bool, str]:
         """Validate chronological integrity and absence of future-data leakage (ADR 07, ADR 10)."""
         try:
-            dt_train = datetime.fromisoformat(str(training_cutoff_date).replace("Z", "+00:00"))
-            dt_eval = datetime.fromisoformat(str(evaluation_cutoff_date).replace("Z", "+00:00"))
+            dt_train = datetime.fromisoformat(str(training_cutoff_date))
+            dt_eval = datetime.fromisoformat(str(evaluation_cutoff_date))
         except Exception as exc:
             return False, f"Invalid date format for cutoffs: train='{training_cutoff_date}', eval='{evaluation_cutoff_date}' ({exc})."
 
@@ -186,7 +186,7 @@ class ModelRetrainer:
         return True, "Chronological integrity verified: zero look-ahead leakage."
 
     @staticmethod
-    def compute_brier_score(y_true: Sequence[int], y_prob_up: Sequence[float]) -> Optional[float]:
+    def compute_brier_score(y_true: Sequence[int], y_prob_up: Sequence[float]) -> float | None:
         """Compute mean squared probability error (Brier score) for binary predictions."""
         if len(y_true) == 0 or len(y_prob_up) == 0 or len(y_true) != len(y_prob_up):
             return None
@@ -199,18 +199,18 @@ class ModelRetrainer:
     def evaluate_gates(
         self,
         candidate_metrics: ClassificationMetrics,
-        candidate_brier: Optional[float],
+        candidate_brier: float | None,
         majority_accuracy: float,
-        active_metrics: Optional[ClassificationMetrics] = None,
+        active_metrics: ClassificationMetrics | None = None,
         n_train: int = 0,
         n_eval: int = 0,
-        y_train: Optional[Sequence[int]] = None,
-        y_val: Optional[Sequence[int]] = None,
+        y_train: Sequence[int] | None = None,
+        y_val: Sequence[int] | None = None,
         chronological_valid: bool = True,
         chronological_message: str = "Chronological integrity verified: zero look-ahead leakage.",
-    ) -> Tuple[bool, List[ValidationGateResult], Optional[str]]:
+    ) -> tuple[bool, list[ValidationGateResult], str | None]:
         """Evaluate formal validation gates required for model promotion under ADR 10."""
-        gates: List[ValidationGateResult] = []
+        gates: list[ValidationGateResult] = []
 
         # Gate 0: Chronological Integrity Gate
         gates.append(
@@ -336,15 +336,15 @@ class ModelRetrainer:
         y_val: pd.Series,
         training_cutoff_date: str,
         evaluation_cutoff_date: str,
-        model_config: Optional[Any] = None,
-        candidate_version: Optional[str] = None,
+        model_config: Any | None = None,
+        candidate_version: str | None = None,
         force_promote: bool = False,
     ) -> RetrainingResult:
         """Execute a controlled model retraining run with validation gating and atomic release."""
         clean_model = model_name.strip().lower()
         clean_sym = symbol.strip().upper()
         release_id = str(uuid.uuid4())
-        date_str = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        date_str = datetime.now(UTC).strftime("%Y%m%d_%H%M%S")
         version = candidate_version or f"{clean_model}_{date_str}_{release_id[:6]}"
 
         logger.info(
@@ -537,7 +537,7 @@ class ModelRetrainer:
 
         # 6. Atomic Promotion and Rollback Protocol
         with self._promotion_lock:
-            archived_backup_path: Optional[Path] = None
+            archived_backup_path: Path | None = None
             if should_promote:
                 # Step A: Archive currently active model if present
                 if active_path.is_file():
@@ -585,7 +585,7 @@ class ModelRetrainer:
                             "evaluation_cutoff_date": str(evaluation_cutoff_date),
                             "metrics": metrics_dict,
                             "gate_results": [g.to_dict() for g in gates],
-                            "promoted_at": datetime.now(timezone.utc).isoformat(),
+                            "promoted_at": datetime.now(UTC).isoformat(),
                             "status": status.value,
                         }
                         with open(temp_meta_path, "w", encoding="utf-8") as f:

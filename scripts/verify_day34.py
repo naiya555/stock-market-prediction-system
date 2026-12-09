@@ -10,14 +10,9 @@ Verifies:
 7. Simulated browser interaction flow via TestClient consuming /api endpoints.
 """
 
-from datetime import datetime, timezone
-import json
-from pathlib import Path
 import re
 import sys
-import time
-from typing import Any, Dict, List
-from unittest.mock import MagicMock
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -34,23 +29,6 @@ if str(project_root) not in sys.path:
 from fastapi.testclient import TestClient
 
 from app.api import app
-from app.api.dependencies import (
-    get_ensemble_service,
-    get_prediction_repository,
-    get_prediction_service,
-)
-from app.prediction.contract import (
-    PredictionDataQuality,
-    PredictionRequest,
-    PredictionResult,
-    PredictionStatus,
-)
-from app.prediction.ensemble import (
-    EnsembleAgreement,
-    EnsemblePredictionResult,
-    EnsembleService,
-    TargetRange,
-)
 
 
 def log_step(name: str, passed: bool, detail: str = "") -> None:

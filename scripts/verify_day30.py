@@ -16,12 +16,9 @@ Demonstrates:
 5. Clear separation between synthetic test demonstrations and actual historical market calculations.
 """
 
-from datetime import date, datetime, time, timedelta, timezone
-import json
-from pathlib import Path
 import sys
-from typing import List, Optional
-from zoneinfo import ZoneInfo
+from datetime import UTC, date, datetime, time, timedelta
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -38,26 +35,21 @@ if str(project_root) not in sys.path:
 from app.core.logging_config import setup_logging
 from app.core.schemas import MarketOHLCV
 from app.events import (
-    AggregateImpactSummary,
-    AlignedEventSession,
-    AlignmentStatus,
-    BaseTradingCalendar,
+    IST,
+    NON_CAUSAL_DISCLAIMER,
     EventCategory,
     EventImpactAnalyzer,
-    EventImpactMeasurement,
     EventSessionAligner,
     ExchangeTradingCalendar,
-    IST,
     MacroEvent,
     MarketDataTradingCalendar,
-    NON_CAUSAL_DISCLAIMER,
     SessionPhase,
     StructuredEventValue,
 )
 from app.market.providers.yfinance_provider import YFinanceProvider
 
 
-def _synthetic_bar(d: date, close: float, open_: Optional[float] = None, symbol: str = "SYNTHETIC") -> MarketOHLCV:
+def _synthetic_bar(d: date, close: float, open_: float | None = None, symbol: str = "SYNTHETIC") -> MarketOHLCV:
     """Helper creating a synthetic daily MarketOHLCV record."""
     op = open_ if open_ is not None else close
     return MarketOHLCV(
@@ -74,7 +66,7 @@ def _synthetic_bar(d: date, close: float, open_: Optional[float] = None, symbol:
 
 def main() -> int:
     setup_logging("INFO")
-    now_ist = datetime.now(timezone.utc).astimezone(IST)
+    now_ist = datetime.now(UTC).astimezone(IST)
 
     print("=" * 80)
     print("DAY 30 VERIFICATION: EVENT IMPACT ANALYSIS & TRADING SESSION ALIGNMENT")
@@ -134,7 +126,7 @@ def main() -> int:
     analyzer = EventImpactAnalyzer()
 
     # Fetch 90 calendar days of real market data for NIFTY 50 and Reliance
-    end_fetch = datetime.now(timezone.utc)
+    end_fetch = datetime.now(UTC)
     start_fetch = end_fetch - timedelta(days=90)
 
     try:

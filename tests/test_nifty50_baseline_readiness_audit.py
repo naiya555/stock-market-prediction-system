@@ -6,8 +6,6 @@ import csv
 import json
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 AUDIT_DIR = ROOT / "research" / "datasets" / "nifty50" / "baseline_readiness_audit"
 FROZEN_DIR = ROOT / "research" / "datasets" / "nifty50"

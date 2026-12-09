@@ -5,14 +5,14 @@ prediction evidence, macroeconomic indicators, and market terminology.
 Uses local Ollama Gemma 3 12B with deterministic fallback when offline.
 """
 
-from datetime import datetime, timezone
 import logging
-from typing import Any, Dict, List, Optional
+from datetime import UTC, datetime
+from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, status
 
 from app.api.dependencies import get_event_providers, get_prediction_service
-from app.api.schemas import ChatMessage, ChatRequest, ChatResponse
+from app.api.schemas import ChatRequest, ChatResponse
 from app.llm.client import OllamaLLMClient
 from app.prediction.router import model_router
 from app.prediction.service import PredictionService
@@ -35,7 +35,7 @@ FINANCIAL_TERMS = {
 }
 
 
-def _match_terminology(message: str) -> Optional[str]:
+def _match_terminology(message: str) -> str | None:
     """Check if the user prompt asks for a recognized financial definition."""
     lowered = message.lower()
     for term, definition in FINANCIAL_TERMS.items():
@@ -54,7 +54,7 @@ def _match_terminology(message: str) -> Optional[str]:
 def chat_assistant(
     payload: ChatRequest,
     prediction_service: PredictionService = Depends(get_prediction_service),
-    event_providers: List[Any] = Depends(get_event_providers),
+    event_providers: list[Any] = Depends(get_event_providers),
 ) -> ChatResponse:
     """Process user message, augment with authoritative context, and generate grounded response."""
     user_msg = payload.message.strip()
@@ -64,12 +64,12 @@ def chat_assistant(
             detail="Chat message cannot be empty or whitespace.",
         )
 
-    sources: List[str] = []
-    limitations: List[str] = [
+    sources: list[str] = []
+    limitations: list[str] = [
         "Educational and decision-support research only; not financial or investment advice.",
         "Directional forecasts reflect probabilistic next-session sign, not guaranteed outcomes.",
     ]
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
     lowered_msg = user_msg.lower()
 
     # 1. Determine the symbol explicitly mentioned by the user. The frontend
@@ -144,7 +144,7 @@ def chat_assistant(
     # Category 2: Latest price and market session
     if any(q in lowered_msg for q in ("latest price", "which price", "market session", "current session", "what price", "what session", "trading session")):
         active_sym = target_symbol or pc.get("symbol") or "BHARTIARTL"
-        from app.market.session import get_market_session, IST
+        from app.market.session import IST, get_market_session
         session_info = get_market_session(datetime.now(IST))
         session_state_name = session_info.state.value
 
@@ -180,31 +180,34 @@ def chat_assistant(
         )
 
     # Category 4: Instrument Availability & Training/Data Prerequisites
-    if explicit_symbol and any(q in lowered_msg for q in ("why is", "why blocked", "how to enable", "prerequisite", "support", "available", "unavailable", "capability")):
-        if target_symbol:
-            if cap_status and cap_status.value == "SUPPORTED_AND_READY":
-                reply_text = (
-                    f"### {canon} Status: `SUPPORTED & READY`\n\n"
-                    f"**Forecasting Status:** `{canon}` is fully enabled for directional predictions.\n\n"
-                    f"- **Data Pipeline:** Verified OHLCV data pipeline active.\n"
-                    f"- **Trained Model:** Walk-forward validated machine learning model persisted and verified on held-out test data beating majority baselines.\n"
-                    f"- **Inference:** You can select `{canon}` and run predictions immediately on the Predictions tab."
-                )
-            else:
-                reply_text = (
-                    f"### {canon} Status: `{cap_status.value if cap_status else 'BLOCKED'}`\n\n"
-                    f"**Why it's blocked:** {reason}\n\n"
-                    f"**Prerequisites to enable:** {prereq or 'Train dedicated model before enabling.'}\n\n"
-                    f"*Note: The system enforces strict capability gates to prevent cross-applying models fitted for one instrument to another.*"
-                )
-            sources.append("Platform Instrument Registry & Model Router")
-            return ChatResponse(
-                reply=reply_text,
-                model="model_router_authoritative",
-                sources=sources,
-                limitations=limitations,
-                timestamp=now_iso,
+    if (
+        explicit_symbol
+        and target_symbol
+        and any(q in lowered_msg for q in ("why is", "why blocked", "how to enable", "prerequisite", "support", "available", "unavailable", "capability"))
+    ):
+        if cap_status and cap_status.value == "SUPPORTED_AND_READY":
+            reply_text = (
+                f"### {canon} Status: `SUPPORTED & READY`\n\n"
+                f"**Forecasting Status:** `{canon}` is fully enabled for directional predictions.\n\n"
+                f"- **Data Pipeline:** Verified OHLCV data pipeline active.\n"
+                f"- **Trained Model:** Walk-forward validated machine learning model persisted and verified on held-out test data beating majority baselines.\n"
+                f"- **Inference:** You can select `{canon}` and run predictions immediately on the Predictions tab."
             )
+        else:
+            reply_text = (
+                f"### {canon} Status: `{cap_status.value if cap_status else 'BLOCKED'}`\n\n"
+                f"**Why it's blocked:** {reason}\n\n"
+                f"**Prerequisites to enable:** {prereq or 'Train dedicated model before enabling.'}\n\n"
+                f"*Note: The system enforces strict capability gates to prevent cross-applying models fitted for one instrument to another.*"
+            )
+        sources.append("Platform Instrument Registry & Model Router")
+        return ChatResponse(
+            reply=reply_text,
+            model="model_router_authoritative",
+            sources=sources,
+            limitations=limitations,
+            timestamp=now_iso,
+        )
 
     # Category 5: Relevant Market Events
     if any(q in lowered_msg for q in ("market event", "events", "news", "announcement", "circular", "policy", "rbi", "sebi")):

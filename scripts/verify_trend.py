@@ -10,10 +10,9 @@ Validates:
 7. Explicit non-predictive baseline disclaimer (descriptive market structure only, not a trading signal or price prediction).
 """
 
-from datetime import datetime
 import math
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -34,8 +33,6 @@ from app.market.trend import (
     TrendClassification,
     analyze_market_trend,
     compute_rolling_trends,
-    identify_swings,
-    label_market_structure,
 )
 
 

@@ -7,7 +7,6 @@ Prevents accidental symbol substitution, price mixing, or model weight cross-app
 
 from dataclasses import dataclass
 from enum import Enum
-from typing import Dict, List, Optional, Set
 
 
 class InstrumentType(str, Enum):
@@ -25,13 +24,13 @@ class Instrument:
     name: str  # Official human-readable name, e.g. 'Nifty Telecommunications'
     instrument_type: InstrumentType
     exchange: str = "NSE"
-    sector: Optional[str] = None
-    sector_benchmark: Optional[str] = None
+    sector: str | None = None
+    sector_benchmark: str | None = None
     official_source: str = "yfinance"  # 'yfinance' for equities, 'nifty_indices' for official NSE indices
     is_tradable: bool = True  # Indices are non-tradable benchmarks
-    yahoo_ticker: Optional[str] = None  # None if unavailable on Yahoo Finance
+    yahoo_ticker: str | None = None  # None if unavailable on Yahoo Finance
     currency: str = "INR"
-    lot_size: Optional[int] = None
+    lot_size: int | None = None
 
     @property
     def canonical_symbol(self) -> str:
@@ -52,7 +51,7 @@ RELIANCE_CANONICAL = "RELIANCE"
 NIFTY_50_CANONICAL = "NIFTY_50"
 
 # Canonical Instrument Registry
-INSTRUMENT_REGISTRY: Dict[str, Instrument] = {
+INSTRUMENT_REGISTRY: dict[str, Instrument] = {
     BHARTIARTL_CANONICAL: Instrument(
         symbol=BHARTIARTL_CANONICAL,
         name="Bharti Airtel Limited",
@@ -116,7 +115,7 @@ INSTRUMENT_REGISTRY: Dict[str, Instrument] = {
 }
 
 # Alias resolution map to canonical symbols
-INSTRUMENT_ALIAS_MAP: Dict[str, str] = {
+INSTRUMENT_ALIAS_MAP: dict[str, str] = {
     # BHARTIARTL aliases
     "BHARTIARTL": BHARTIARTL_CANONICAL,
     "BHARTIARTL.NS": BHARTIARTL_CANONICAL,
@@ -155,7 +154,7 @@ def resolve_canonical_symbol(symbol_or_alias: str) -> str:
     return INSTRUMENT_ALIAS_MAP.get(clean, clean)
 
 
-def get_instrument(symbol_or_alias: str) -> Optional[Instrument]:
+def get_instrument(symbol_or_alias: str) -> Instrument | None:
     """Retrieve Instrument definition by symbol or recognized alias."""
     canonical = resolve_canonical_symbol(symbol_or_alias)
     return INSTRUMENT_REGISTRY.get(canonical)

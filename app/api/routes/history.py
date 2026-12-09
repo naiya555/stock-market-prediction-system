@@ -4,7 +4,6 @@ Exposes immutable historical prediction records and verified market outcomes fro
 """
 
 import logging
-from typing import List, Optional
 
 from fastapi import APIRouter, Depends, Query, status
 
@@ -36,13 +35,13 @@ router = APIRouter()
     ),
 )
 def get_history(
-    symbol: Optional[str] = Query(
+    symbol: str | None = Query(
         None,
         min_length=1,
         max_length=50,
         description="Filter by stock ticker symbol (e.g. 'BHARTIARTL', 'BHARTIARTL.NS')",
     ),
-    model_name: Optional[str] = Query(
+    model_name: str | None = Query(
         None,
         description="Filter by model architecture ('xgboost', 'lightgbm', 'ensemble')",
     ),
@@ -78,7 +77,7 @@ def get_history(
         model_name=clean_model,
     )
 
-    items: List[HistoryItemResponse] = []
+    items: list[HistoryItemResponse] = []
     for rec in records:
         pid = rec["prediction_id"]
 
@@ -178,7 +177,7 @@ def get_history(
     ),
 )
 def compare_models(
-    symbol: Optional[str] = Query(
+    symbol: str | None = Query(
         None,
         min_length=1,
         max_length=20,

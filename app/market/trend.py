@@ -18,11 +18,11 @@ and price action geometry; they do not constitute guaranteed future trend
 continuations, directional trading signals, or predictive investment recommendations.
 """
 
-from collections import defaultdict
+import math
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.core.schemas import MarketOHLCV
@@ -62,9 +62,9 @@ class SwingPoint:
     swing_type: str
     confirmation_index: int
     confirmation_timestamp: datetime
-    structure_label: Optional[str] = None
+    structure_label: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert swing point to flat dictionary representation."""
         return {
             "index": self.index,
@@ -84,17 +84,17 @@ class TrendAnalysisResult:
     """Canonical typed result of trend engine and market structure analysis."""
 
     symbol: str
-    as_of_timestamp: Optional[datetime]
-    classification: Optional[str]
+    as_of_timestamp: datetime | None
+    classification: str | None
     status: str
     swing_window: int
     min_swings: int
     total_bars: int
-    swing_highs: List[SwingPoint]
-    swing_lows: List[SwingPoint]
-    last_high_structure: Optional[str]
-    last_low_structure: Optional[str]
-    details: Dict[str, Any]
+    swing_highs: list[SwingPoint]
+    swing_lows: list[SwingPoint]
+    last_high_structure: str | None
+    last_low_structure: str | None
+    details: dict[str, Any]
 
     @property
     def is_uptrend(self) -> bool:
@@ -116,7 +116,7 @@ class TrendAnalysisResult:
         """Whether the trend classification has sufficient confirmed structural evidence."""
         return self.status == TrendClassification.CONFIRMED
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert trend analysis to dictionary for logging, serialization, and audits."""
         return {
             "symbol": self.symbol,
@@ -156,17 +156,14 @@ def _validate_bar_geometry(bar: Any) -> bool:
     l = float(bar.low)
     c = float(bar.close)
 
-    if h < l or h < max(o, c) or l > min(o, c):
-        return False
-
-    return True
+    return not (h < l or h < max(o, c) or l > min(o, c))
 
 
 def identify_swings(
     records: Sequence[MarketOHLCV],
     swing_window: int = 2,
-    as_of_index: Optional[int] = None,
-) -> Tuple[List[SwingPoint], List[SwingPoint]]:
+    as_of_index: int | None = None,
+) -> tuple[list[SwingPoint], list[SwingPoint]]:
     """Identify confirmed swing highs and swing lows from historical OHLC records.
 
     Rules for Swing High (local maximum):
@@ -207,8 +204,8 @@ def identify_swings(
     if max_confirm_idx < 0:
         return [], []
 
-    swing_highs: List[SwingPoint] = []
-    swing_lows: List[SwingPoint] = []
+    swing_highs: list[SwingPoint] = []
+    swing_lows: list[SwingPoint] = []
 
     # Valid candle bounds for pivots: t ranges from swing_window to n - 1 - swing_window
     for t in range(swing_window, n - swing_window):
@@ -281,7 +278,7 @@ def identify_swings(
 
 def label_market_structure(
     swings: Sequence[SwingPoint],
-) -> List[SwingPoint]:
+) -> list[SwingPoint]:
     """Label structural relationship between consecutive swing points of the same type.
 
     For Highs:
@@ -303,7 +300,7 @@ def label_market_structure(
     if not swings:
         return []
 
-    labeled: List[SwingPoint] = []
+    labeled: list[SwingPoint] = []
     for i, sp in enumerate(swings):
         if i == 0:
             # Baseline swing point has no preceding swing for comparison
@@ -347,7 +344,7 @@ def classify_market_structure(
     swing_highs: Sequence[SwingPoint],
     swing_lows: Sequence[SwingPoint],
     min_swings: int = 2,
-) -> Tuple[Optional[str], str, Optional[str], Optional[str]]:
+) -> tuple[str | None, str, str | None, str | None]:
     """Determine trend classification based on confirmed market structure evidence.
 
     Classification Rules (Dow Theory Structural Axioms):
@@ -397,7 +394,7 @@ def analyze_market_trend(
     records: Sequence[MarketOHLCV],
     swing_window: int = 2,
     min_swings: int = 2,
-    as_of_index: Optional[int] = None,
+    as_of_index: int | None = None,
 ) -> TrendAnalysisResult:
     """Execute end-to-end trend engine analysis across a sequence of MarketOHLCV bars.
 
@@ -464,7 +461,7 @@ def analyze_market_trend(
         min_swings=min_swings,
     )
 
-    details: Dict[str, Any] = {
+    details: dict[str, Any] = {
         "cutoff_index": cutoff_idx,
         "as_of_timestamp": as_of_ts.isoformat(),
         "confirmed_highs_count": len(labeled_highs),
@@ -501,7 +498,7 @@ def compute_latest_trend(
     records: Sequence[MarketOHLCV],
     swing_window: int = 2,
     min_swings: int = 2,
-) -> Optional[str]:
+) -> str | None:
     """Compute point-in-time trend classification for the latest bar only.
 
     Avoids evaluating intermediate bars when caller only needs the current regime.
@@ -526,7 +523,7 @@ def compute_rolling_trends(
     records: Sequence[MarketOHLCV],
     swing_window: int = 2,
     min_swings: int = 2,
-) -> List[Optional[str]]:
+) -> list[str | None]:
     """Compute point-in-time trend classifications for each bar in a chronological series.
 
     Uses an incremental O(N) single-pass algorithm guaranteeing:
@@ -554,10 +551,10 @@ def compute_rolling_trends(
         return []
 
     sorted_bars = sorted(records, key=lambda b: b.timestamp)
-    trend_series: List[Optional[str]] = []
+    trend_series: list[str | None] = []
 
-    confirmed_highs: List[SwingPoint] = []
-    confirmed_lows: List[SwingPoint] = []
+    confirmed_highs: list[SwingPoint] = []
+    confirmed_lows: list[SwingPoint] = []
 
     for t in range(n):
         # Candidate pivot confirmed exactly at t: p = t - swing_window
@@ -581,7 +578,7 @@ def compute_rolling_trends(
                         break
 
                 if is_high:
-                    label: Optional[str] = None
+                    label: str | None = None
                     if confirmed_highs:
                         prev_price = confirmed_highs[-1].price
                         if h_p > prev_price:

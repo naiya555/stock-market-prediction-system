@@ -5,6 +5,7 @@ import os
 import subprocess
 import time
 import urllib.request
+
 import websockets
 
 CHROME_PATH = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
@@ -85,7 +86,7 @@ async def main():
         if not tabs:
             raise RuntimeError("Failed to query Chrome targets from CDP.")
 
-        target = [t for t in tabs if t.get("type") == "page"][0]
+        target = next(t for t in tabs if t.get("type") == "page")
         ws_url = target["webSocketDebuggerUrl"]
         print(f"Connecting to CDP at {ws_url}...")
 

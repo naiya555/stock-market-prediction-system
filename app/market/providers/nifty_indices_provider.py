@@ -4,29 +4,28 @@ Implements BaseMarketDataProvider for official sectoral and benchmark indices
 sourced directly from NSE Indices Limited (niftyindices.com).
 """
 
-from datetime import datetime, time, timedelta, timezone
 import json
-import re
-from typing import Any, Dict, List, Optional
+from datetime import UTC, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
+
 import httpx
 
-from app.core.logging_config import get_logger, sanitize_log_field
+from app.core.logging_config import get_logger
 from app.core.schemas import MarketOHLCV, ValidationError
 from app.market.instruments import (
     NIFTY_TELECOM_CANONICAL,
-    get_instrument,
     is_equity,
     resolve_canonical_symbol,
 )
 from app.market.providers.base import BaseMarketDataProvider
 from app.market.quote import DataFreshnessStatus, LiveQuote
-from app.market.session import IST, MarketSessionState, get_market_session
+from app.market.session import IST, get_market_session
 
 logger = get_logger(__name__)
 
 # Official index names recognized by Nifty Indices backend
-OFFICIAL_INDEX_NAMES: Dict[str, str] = {
+OFFICIAL_INDEX_NAMES: dict[str, str] = {
     NIFTY_TELECOM_CANONICAL: "Nifty Telecommunications",
     "NIFTY_50": "Nifty 50",
     "NIFTY_BANK": "Nifty Bank",
@@ -55,7 +54,7 @@ class NiftyIndicesProvider(BaseMarketDataProvider):
 
     def __init__(
         self,
-        http_client: Optional[httpx.Client] = None,
+        http_client: httpx.Client | None = None,
         timeout: float = 20.0,
     ) -> None:
         """Initialize provider with optional injected httpx.Client for testing."""
@@ -106,7 +105,7 @@ class NiftyIndicesProvider(BaseMarketDataProvider):
         for fmt in ("%d %b %Y", "%d-%b-%Y", "%Y-%m-%d"):
             try:
                 dt = datetime.strptime(clean, fmt)
-                return dt.replace(tzinfo=timezone.utc)
+                return dt.replace(tzinfo=UTC)
             except ValueError:
                 continue
         raise ValueError(f"Unrecognized date format from Nifty Indices: '{date_str}'")
@@ -117,7 +116,7 @@ class NiftyIndicesProvider(BaseMarketDataProvider):
         start_date: datetime,
         end_date: datetime,
         interval: str = "1d",
-    ) -> List[MarketOHLCV]:
+    ) -> list[MarketOHLCV]:
         """Fetch historical daily index values from official Nifty Indices backend.
 
         Args:
@@ -196,17 +195,17 @@ class NiftyIndicesProvider(BaseMarketDataProvider):
 
     def _parse_rows(
         self,
-        raw_rows: List[Dict[str, Any]],
+        raw_rows: list[dict[str, Any]],
         canonical_symbol: str,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
-    ) -> List[MarketOHLCV]:
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+    ) -> list[MarketOHLCV]:
         """Normalize raw Nifty Indices JSON rows into canonical MarketOHLCV records."""
         # Normalize start_date and end_date to UTC/IST if naive to prevent comparison errors
         norm_start = start_date.replace(tzinfo=ZoneInfo("Asia/Kolkata")) if start_date and start_date.tzinfo is None else start_date
         norm_end = end_date.replace(tzinfo=ZoneInfo("Asia/Kolkata")) if end_date and end_date.tzinfo is None else end_date
 
-        records: List[MarketOHLCV] = []
+        records: list[MarketOHLCV] = []
         seen_timestamps = set()
 
         for row in raw_rows:
@@ -248,9 +247,9 @@ class NiftyIndicesProvider(BaseMarketDataProvider):
             high_raw = row.get("HIGH")
             low_raw = row.get("LOW")
 
-            open_: Optional[float] = None
-            high: Optional[float] = None
-            low: Optional[float] = None
+            open_: float | None = None
+            high: float | None = None
+            low: float | None = None
             is_close_only = False
 
             if (
@@ -304,7 +303,7 @@ class NiftyIndicesProvider(BaseMarketDataProvider):
     def fetch_quote(self, symbol: str) -> LiveQuote:
         """Acquire latest daily index observation from Nifty Indices."""
         canonical_symbol = resolve_canonical_symbol(symbol)
-        now_utc = datetime.now(timezone.utc)
+        now_utc = datetime.now(UTC)
         start_utc = now_utc - timedelta(days=14)
 
         records = self.fetch_historical_ohlcv(canonical_symbol, start_date=start_utc, end_date=now_utc)

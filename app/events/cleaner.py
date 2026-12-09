@@ -4,10 +4,11 @@ Provides deterministic deduplication of regulatory and macro events across offic
 and strict point-in-time session filtering to prevent temporal look-ahead leakage.
 """
 
+import re
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
-import re
-from typing import Any, Dict, List, Optional, Sequence, Set
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.events.schemas import MacroEvent
@@ -22,9 +23,9 @@ class EventDeduplicationSummary:
     total_input: int
     unique_count: int
     duplicates_removed: int
-    removed_ids: List[str]
+    removed_ids: list[str]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert summary to dictionary representation."""
         return asdict(self)
 
@@ -33,10 +34,10 @@ class EventDeduplicationSummary:
 class EventCleaningResult:
     """Container holding deduplicated MacroEvent records and audit summary."""
 
-    events: List[MacroEvent]
+    events: list[MacroEvent]
     summary: EventDeduplicationSummary
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert result to dictionary representation."""
         return {
             "events": [e.to_dict() for e in self.events],
@@ -86,24 +87,19 @@ def deduplicate_events(
     # Sort input by primary timestamp ascending so earliest publication is treated as canonical origin
     sorted_inputs = sorted(events, key=lambda e: e.primary_timestamp)
 
-    seen_ids: Set[str] = set()
-    seen_urls: Set[str] = set()
+    seen_ids: set[str] = set()
+    seen_urls: set[str] = set()
     # Map of (source_org, normalized_title) -> list of primary_timestamp
-    seen_titles: Dict[str, List[datetime]] = {}
+    seen_titles: dict[str, list[datetime]] = {}
 
-    unique_events: List[MacroEvent] = []
-    removed_ids: List[str] = []
+    unique_events: list[MacroEvent] = []
+    removed_ids: list[str] = []
 
     for ev in sorted_inputs:
         is_duplicate = False
 
         # Rule 1: Exact Event ID
-        if ev.event_id in seen_ids:
-            is_duplicate = True
-            removed_ids.append(ev.event_id)
-
-        # Rule 2: Exact URL
-        elif ev.url and ev.url in seen_urls:
+        if ev.event_id in seen_ids or ev.url and ev.url in seen_urls:
             is_duplicate = True
             removed_ids.append(ev.event_id)
 
@@ -152,8 +148,8 @@ def deduplicate_events(
 def filter_events_point_in_time(
     events: Sequence[MacroEvent],
     as_of_time: datetime,
-    lookback_window: Optional[timedelta] = None,
-) -> List[MacroEvent]:
+    lookback_window: timedelta | None = None,
+) -> list[MacroEvent]:
     """Strictly filter macro and regulatory events to eliminate look-ahead bias before a given decision cutoff.
 
     Invariants:
@@ -178,7 +174,7 @@ def filter_events_point_in_time(
     Returns:
         List of eligible point-in-time MacroEvent records sorted descending by primary timestamp.
     """
-    eligible: List[MacroEvent] = []
+    eligible: list[MacroEvent] = []
     min_time = (as_of_time - lookback_window) if lookback_window is not None else None
 
     for ev in events:

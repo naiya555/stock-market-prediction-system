@@ -4,13 +4,13 @@ Acquires and normalizes official press releases, Monetary Policy Committee (MPC)
 decisions, and regulatory announcements directly from the official RBI RSS feed.
 """
 
-from datetime import datetime, timezone
 import email.utils
 import html
 import re
-from typing import Callable, List, Optional
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from app.core.logging_config import get_logger
@@ -71,7 +71,7 @@ def _parse_rbi_date(date_str: str) -> datetime:
     raise ValueError(f"Could not parse RBI date: '{date_str}'")
 
 
-def _extract_repo_rate_value(text: str, max_length: int = 20_000) -> Optional[StructuredEventValue]:
+def _extract_repo_rate_value(text: str, max_length: int = 20_000) -> StructuredEventValue | None:
     """Scan title and summary for explicit repo rate percentage changes or levels with linear bounded search."""
     if not text:
         return None
@@ -105,7 +105,7 @@ class RBIEventProvider(BaseEventProvider):
     def __init__(
         self,
         endpoint_url: str = RBI_RSS_ENDPOINT,
-        fetcher: Optional[Callable[[str], str]] = None,
+        fetcher: Callable[[str], str] | None = None,
     ) -> None:
         """Initialize provider with endpoint URL and optional injected fetcher.
 
@@ -136,11 +136,11 @@ class RBIEventProvider(BaseEventProvider):
 
     def fetch_events(
         self,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-        ingested_at: Optional[datetime] = None,
-    ) -> List[MacroEvent]:
+        ingested_at: datetime | None = None,
+    ) -> list[MacroEvent]:
         """Fetch and normalize official RBI announcements.
 
         Args:
@@ -164,11 +164,11 @@ class RBIEventProvider(BaseEventProvider):
     def _parse_xml(
         self,
         xml_content: str,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-        ingested_at: Optional[datetime] = None,
-    ) -> List[MacroEvent]:
+        ingested_at: datetime | None = None,
+    ) -> list[MacroEvent]:
         """Parse raw RSS XML into validated MacroEvent instances."""
         if not xml_content or not xml_content.strip():
             logger.warning("Received empty RBI RSS XML payload")
@@ -184,8 +184,8 @@ class RBIEventProvider(BaseEventProvider):
         except ET.ParseError as e:
             raise EventProviderError(f"Malformed RBI RSS XML payload: {e}") from e
 
-        now_ist = ingested_at or datetime.now(timezone.utc).astimezone(IST)
-        events: List[MacroEvent] = []
+        now_ist = ingested_at or datetime.now(UTC).astimezone(IST)
+        events: list[MacroEvent] = []
 
         channel = root.find("channel")
         items = channel.findall("item") if channel is not None else root.findall(".//item")

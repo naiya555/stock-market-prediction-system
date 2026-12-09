@@ -14,27 +14,24 @@ Guarantees:
 - Explicit documentation of missing prerequisites for live historical LLM evaluation.
 """
 
-from dataclasses import dataclass
 import json
-import math
-from pathlib import Path
 import sys
-from typing import Any, Dict, List, Optional
-import numpy as np
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 # Ensure project root is in sys.path
 project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from app.prediction.ensemble import EnsembleService, EnsembleWeights
 
 
 @dataclass
 class MetricSummary:
     model_name: str
     sample_size: int
-    class_balance: Dict[str, int]
+    class_balance: dict[str, int]
     accuracy: float
     precision_up: float
     recall_up: float
@@ -42,8 +39,8 @@ class MetricSummary:
     precision_down: float
     recall_down: float
     f1_down: float
-    brier_score: Optional[float]
-    confusion_matrix: List[List[int]]  # [[TN, FP], [FN, TP]]
+    brier_score: float | None
+    confusion_matrix: list[list[int]]  # [[TN, FP], [FN, TP]]
 
 
 def load_metadata_metrics(filepath: Path) -> MetricSummary:
@@ -74,7 +71,7 @@ def load_metadata_metrics(filepath: Path) -> MetricSummary:
     )
 
 
-def compute_majority_baseline(sample_size: int, class_balance: Dict[str, int]) -> MetricSummary:
+def compute_majority_baseline(sample_size: int, class_balance: dict[str, int]) -> MetricSummary:
     """Compute majority-class baseline metrics on holdout data."""
     n_up = class_balance["UP"]
     n_down = class_balance["DOWN"]
@@ -108,16 +105,17 @@ def compute_majority_baseline(sample_size: int, class_balance: Dict[str, int]) -
 
 
 import argparse
-from app.history.reproducibility import audit_baseline_reproducibility, BaselineReproducibilityStatus
+
 from app.history.calibration import (
     compute_log_loss,
-    compute_reliability_diagram,
     compute_wilson_score_interval,
-    compute_mcnemar_paired_test,
+)
+from app.history.reproducibility import (
+    audit_baseline_reproducibility,
 )
 
 
-def run_evaluation(recompute: bool = True) -> Dict[str, Any]:
+def run_evaluation(recompute: bool = True) -> dict[str, Any]:
     """Execute evaluation and print formatted audit report."""
     models_dir = project_root / "models"
     xgb_meta_path = models_dir / "xgboost_metadata.json"
@@ -133,11 +131,11 @@ def run_evaluation(recompute: bool = True) -> Dict[str, Any]:
     print("=" * 90)
     print("DAY 62: PROBABILITY CALIBRATION & STATISTICAL SIGNIFICANCE AUDIT")
     print("=" * 90)
-    print(f"Supported Instrument:     BHARTIARTL (Equity)")
+    print("Supported Instrument:     BHARTIARTL (Equity)")
     print(f"Holdout Sample Size:      N = {xgb_summary.sample_size} trading sessions")
-    print(f"Chronological Cutoff:     Evaluation after 2025-10-27 (Zero Lookahead Leakage)")
-    print(f"Feature Session Dates:    2025-10-29 through 2026-10-19")
-    print(f"Target Outcome Dates:     2025-10-30 through 2026-10-21")
+    print("Chronological Cutoff:     Evaluation after 2025-10-27 (Zero Lookahead Leakage)")
+    print("Feature Session Dates:    2025-10-29 through 2026-10-19")
+    print("Target Outcome Dates:     2025-10-30 through 2026-10-21")
     print(f"Class Distribution:       UP = {xgb_summary.class_balance['UP']} ({xgb_summary.class_balance['UP']/xgb_summary.sample_size:.1%}), "
           f"DOWN = {xgb_summary.class_balance['DOWN']} ({xgb_summary.class_balance['DOWN']/xgb_summary.sample_size:.1%})")
     print("-" * 90)

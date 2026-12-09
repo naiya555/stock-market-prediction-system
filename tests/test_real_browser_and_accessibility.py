@@ -15,10 +15,9 @@ Verifies:
 """
 
 from pathlib import Path
-import re
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from app.api.app import app
 from scripts.verify_real_browser import find_browser_executable

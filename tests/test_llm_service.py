@@ -9,21 +9,19 @@ Tests cover:
 - Quantitative Isolation: ensuring quantitative prediction authority remains unaffected.
 """
 
-from datetime import datetime, timezone
 import io
 import json
-import socket
-from typing import Any
 import urllib.error
 import urllib.request
+from datetime import UTC, datetime
+from typing import Self
+
 import pytest
 
 from app.core.schemas import ValidationError
 from app.events.schemas import EventCategory, MacroEvent, StructuredEventValue
 from app.llm.client import (
-    BaseLLMClient,
     LLMClientError,
-    LLMError,
     LLMModelUnavailableError,
     LLMResponseError,
     MockLLMClient,
@@ -48,7 +46,6 @@ from app.llm.service import (
 )
 from app.news.schemas import NewsArticle
 
-
 # ==============================================================================
 # 1. Schemas Tests
 # ==============================================================================
@@ -66,7 +63,7 @@ class TestLLMSchemas:
             source_references=("Reuters: Reliance Q3",),
             uncertainty_notes="Capex guidance not specified",
             model_version="gemma3:12b",
-            extracted_at=datetime.now(timezone.utc),
+            extracted_at=datetime.now(UTC),
         )
         assert extracted.entities == ("Reliance Industries", "Jio")
         assert extracted.affected_sectors == ("ENERGY", "TELECOM")
@@ -99,7 +96,7 @@ class TestLLMSchemas:
             source_references=("Infosys Press Release",),
             confidence_assessment="MEDIUM",
             model_version="gemma3:12b",
-            generated_at=datetime.now(timezone.utc),
+            generated_at=datetime.now(UTC),
         )
         assert res.symbol == "INFY"
         assert res.direction == LLMDirection.UP
@@ -180,7 +177,7 @@ class TestLLMClients:
 
     def test_ollama_client_timeout_error(self) -> None:
         def timeout_opener(req: urllib.request.Request, timeout: float) -> None:
-            raise socket.timeout("timed out")
+            raise TimeoutError("timed out")
 
         client = OllamaLLMClient(http_opener=timeout_opener)
         with pytest.raises(LLMClientError, match="Failed to communicate with Ollama service"):
@@ -206,9 +203,9 @@ class TestLLMClients:
             status = 200
             def read(self) -> bytes:
                 return b"<html>Server Error 502</html>"
-            def __enter__(self) -> "FakeResponse":
+            def __enter__(self) -> Self:
                 return self
-            def __exit__(self, *args: Any) -> None:
+            def __exit__(self, *args: object) -> None:
                 pass
 
         client = OllamaLLMClient(http_opener=lambda req, timeout: FakeResponse())
@@ -220,9 +217,9 @@ class TestLLMClients:
             status = 200
             def read(self) -> bytes:
                 return json.dumps({"response": ""}).encode("utf-8")
-            def __enter__(self) -> "FakeResponse":
+            def __enter__(self) -> Self:
                 return self
-            def __exit__(self, *args: Any) -> None:
+            def __exit__(self, *args: object) -> None:
                 pass
 
         client = OllamaLLMClient(http_opener=lambda req, timeout: FakeResponse())
@@ -232,9 +229,9 @@ class TestLLMClients:
     def test_ollama_client_is_available(self) -> None:
         class FakeHealthyResponse:
             status = 200
-            def __enter__(self) -> "FakeHealthyResponse":
+            def __enter__(self) -> Self:
                 return self
-            def __exit__(self, *args: Any) -> None:
+            def __exit__(self, *args: object) -> None:
                 pass
 
         client_ok = OllamaLLMClient(http_opener=lambda req, timeout: FakeHealthyResponse())
@@ -286,9 +283,9 @@ class TestLLMClients:
                 self._data = json.dumps({"models": models}).encode("utf-8")
             def read(self) -> bytes:
                 return self._data
-            def __enter__(self) -> "FakeTagsResponse":
+            def __enter__(self) -> Self:
                 return self
-            def __exit__(self, *args: Any) -> None:
+            def __exit__(self, *args: object) -> None:
                 pass
 
         # 1. Model present
@@ -307,9 +304,9 @@ class TestLLMClients:
             status = 200
             def read(self) -> bytes:
                 return json.dumps({"models": [{"name": "gemma3:12b"}]}).encode("utf-8")
-            def __enter__(self) -> "FakeHealthyTags":
+            def __enter__(self) -> Self:
                 return self
-            def __exit__(self, *args: Any) -> None:
+            def __exit__(self, *args: object) -> None:
                 pass
 
         client = OllamaLLMClient(
@@ -362,8 +359,8 @@ class TestLLMPrompts:
         art = NewsArticle(
             headline="RBI holds repo rate steady at 6.50%",
             source="Reuters",
-            published_at=datetime(2026, 4, 10, 8, 30, tzinfo=timezone.utc),
-            ingested_at=datetime(2026, 4, 10, 8, 31, tzinfo=timezone.utc),
+            published_at=datetime(2026, 4, 10, 8, 30, tzinfo=UTC),
+            ingested_at=datetime(2026, 4, 10, 8, 31, tzinfo=UTC),
             symbols=("NIFTY",),
         )
         ev = MacroEvent(
@@ -371,8 +368,8 @@ class TestLLMPrompts:
             category=EventCategory.MONETARY_POLICY,
             event_type="policy_rate",
             source_org="RBI",
-            published_at=datetime(2026, 4, 10, 8, 30, tzinfo=timezone.utc),
-            ingested_at=datetime(2026, 4, 10, 8, 30, tzinfo=timezone.utc),
+            published_at=datetime(2026, 4, 10, 8, 30, tzinfo=UTC),
+            ingested_at=datetime(2026, 4, 10, 8, 30, tzinfo=UTC),
             structured_value=StructuredEventValue(metric_name="repo_rate", value=6.5, unit="%"),
         )
 
@@ -387,8 +384,8 @@ class TestLLMPrompts:
         art = NewsArticle(
             headline="HDFC Bank reports 15% loan book expansion",
             source="Mint",
-            published_at=datetime(2026, 4, 10, 9, 0, tzinfo=timezone.utc),
-            ingested_at=datetime(2026, 4, 10, 9, 1, tzinfo=timezone.utc),
+            published_at=datetime(2026, 4, 10, 9, 0, tzinfo=UTC),
+            ingested_at=datetime(2026, 4, 10, 9, 1, tzinfo=UTC),
             symbols=("HDFCBANK",),
         )
         system, prompt = build_qualitative_reasoning_prompt(
@@ -432,8 +429,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="Tata Motors reports record EV deliveries",
             source="Economic Times",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("TATAMOTORS",),
         )
         res = service.extract_context([art])
@@ -459,8 +456,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="Infosys announcement",
             source="Mint",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("INFY",),
         )
         res = service.extract_context([art])
@@ -473,8 +470,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="Headline",
             source="Source",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("SBIN",),
         )
         with pytest.raises(LLMParseError, match="could not be parsed as valid JSON"):
@@ -488,8 +485,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="Headline",
             source="Source",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("SBIN",),
         )
         with pytest.raises(LLMParseError, match="exceeds maximum allowed length"):
@@ -518,8 +515,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="Headline",
             source="Source",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("SBIN",),
         )
         with pytest.raises(LLMParseError, match="Expected JSON object"):
@@ -550,8 +547,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="TCS posts robust Q4 order intake",
             source="CNBC TV18",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("TCS",),
         )
         res = service.generate_qualitative_reasoning("TCS", [art])
@@ -578,8 +575,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="FMCG sector overview",
             source="Financial Express",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("ITC",),
         )
         res = service.generate_qualitative_reasoning("ITC", [art])
@@ -596,8 +593,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="Headline",
             source="Source",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("TCS",),
         )
         with pytest.raises(LLMValidationError, match="Invalid qualitative direction"):
@@ -614,8 +611,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="Headline",
             source="Source",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("TCS",),
         )
         with pytest.raises(LLMParseError, match="missing required key 'direction'"):
@@ -629,8 +626,8 @@ class TestLLMService:
         art = NewsArticle(
             headline="Headline",
             source="Source",
-            published_at=datetime.now(timezone.utc),
-            ingested_at=datetime.now(timezone.utc),
+            published_at=datetime.now(UTC),
+            ingested_at=datetime.now(UTC),
             symbols=("RELIANCE",),
         )
 

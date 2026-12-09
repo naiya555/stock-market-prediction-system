@@ -1,16 +1,14 @@
 """Unit and regression tests for Day 26: NIFTY benchmark and sector context engine."""
 
 from datetime import datetime, timedelta
-import math
+
 import pytest
 
 from app.core.schemas import MarketOHLCV
 from app.market.benchmark import (
-    BROAD_MARKET_BENCHMARK,
     BANKING_BENCHMARK,
+    BROAD_MARKET_BENCHMARK,
     IT_BENCHMARK,
-    MarketBreadthObservation,
-    RelativePerformanceFeature,
     align_benchmark_series,
     compute_covariance,
     compute_market_breadth,

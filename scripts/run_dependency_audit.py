@@ -5,14 +5,13 @@ runs `pip-audit` against `requirements.txt`. Reports package names, advisory det
 and remediation guidance.
 """
 
-import json
-from pathlib import Path
 import subprocess
 import sys
-from typing import Any, Dict, List, Optional, Tuple
+from pathlib import Path
+from typing import Any
 
 
-def run_pip_check() -> Tuple[bool, str]:
+def run_pip_check() -> tuple[bool, str]:
     """Execute `pip check` to verify internal dependency constraints."""
     cmd = [sys.executable, "-m", "pip", "check"]
     try:
@@ -37,7 +36,7 @@ def is_pip_audit_installed() -> bool:
         return False
 
 
-def run_pip_audit(requirements_path: Optional[Path] = None) -> Tuple[int, str]:
+def run_pip_audit(requirements_path: Path | None = None) -> tuple[int, str]:
     """Execute `pip-audit` against the given requirements file."""
     req_file = requirements_path or (Path(__file__).resolve().parent.parent / "requirements.txt")
     if not req_file.exists():
@@ -60,13 +59,13 @@ def run_pip_audit(requirements_path: Optional[Path] = None) -> Tuple[int, str]:
         return (1, f"Failed to execute pip-audit: {exc}")
 
 
-def perform_dependency_audit(requirements_path: Optional[Path] = None) -> Dict[str, Any]:
+def perform_dependency_audit(requirements_path: Path | None = None) -> dict[str, Any]:
     """Run full dependency audit returning structured status dictionary."""
     req_file = requirements_path or (Path(__file__).resolve().parent.parent / "requirements.txt")
     pip_check_ok, pip_check_out = run_pip_check()
     has_audit = is_pip_audit_installed()
 
-    results: Dict[str, Any] = {
+    results: dict[str, Any] = {
         "pip_check_passed": pip_check_ok,
         "pip_check_output": pip_check_out,
         "pip_audit_available": has_audit,
@@ -100,13 +99,13 @@ def main() -> int:
 
     report = perform_dependency_audit()
 
-    print(f"\n[1/2] Dependency Integrity (pip check):")
+    print("\n[1/2] Dependency Integrity (pip check):")
     if report["pip_check_passed"]:
         print("  PASS: All package constraints and dependencies are satisfied.")
     else:
         print(f"  FAIL: {report['pip_check_output']}")
 
-    print(f"\n[2/2] Vulnerability Scanning (pip-audit):")
+    print("\n[2/2] Vulnerability Scanning (pip-audit):")
     if report["pip_audit_available"]:
         print(report["audit_output"])
         if report["vulnerabilities_detected"]:

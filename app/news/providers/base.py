@@ -7,14 +7,12 @@ canonical NewsArticle records.
 
 from abc import ABC, abstractmethod
 from datetime import datetime
-from typing import List, Optional
 
 from app.news.schemas import NewsArticle
 
 
 class NewsProviderError(RuntimeError):
     """Raised when an external news provider communication or parsing fails."""
-    pass
 
 
 class BaseNewsProvider(ABC):
@@ -29,16 +27,15 @@ class BaseNewsProvider(ABC):
     @abstractmethod
     def name(self) -> str:
         """Return the unique provider identifier (e.g., 'google_news_rss')."""
-        pass
 
     @abstractmethod
     def fetch_news(
         self,
         symbol: str,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-    ) -> List[NewsArticle]:
+    ) -> list[NewsArticle]:
         """Fetch and normalize financial news records for a given equity ticker or index.
 
         Args:
@@ -55,4 +52,3 @@ class BaseNewsProvider(ABC):
             ValidationError: If symbol is invalid or record validation fails.
             NewsProviderError: If remote provider fails or returns unparseable content.
         """
-        pass

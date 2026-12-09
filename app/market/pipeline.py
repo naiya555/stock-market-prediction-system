@@ -5,22 +5,21 @@ returns/volatility feature engine, and technical indicator engine into a unified
 deterministic, and auditable end-to-end pipeline for Indian equities.
 """
 
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any
 
-from app.core.logging_config import get_logger
+from app.core.logging_config import get_logger, sanitize_log_field
 from app.core.schemas import MarketOHLCV
-from app.market.cleaner import CleaningSummary, clean_market_data
 from app.market.candlestick import CandlestickFeatures, compute_candlestick_features
+from app.market.cleaner import CleaningSummary, clean_market_data
 from app.market.indicators import MovingAverageFeatures, compute_moving_averages
 from app.market.providers.base import BaseMarketDataProvider
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.market.quote import LiveQuote
 from app.market.returns import ReturnFeatures, compute_market_returns
 from app.market.trend import TrendAnalysisResult, analyze_market_trend
-
-from app.core.logging_config import get_logger, sanitize_log_field
 
 logger = get_logger(__name__)
 
@@ -30,13 +29,13 @@ class MarketDataPipelineResult:
     """Canonical output container holding all artifacts from the market data pipeline."""
 
     symbol: str
-    raw_records: List[MarketOHLCV]
-    cleaned_records: List[MarketOHLCV]
+    raw_records: list[MarketOHLCV]
+    cleaned_records: list[MarketOHLCV]
     cleaning_summary: CleaningSummary
-    features: List[ReturnFeatures]
-    indicators: List[MovingAverageFeatures] = field(default_factory=list)
-    candlesticks: List[CandlestickFeatures] = field(default_factory=list)
-    trend: Optional[TrendAnalysisResult] = None
+    features: list[ReturnFeatures]
+    indicators: list[MovingAverageFeatures] = field(default_factory=list)
+    candlesticks: list[CandlestickFeatures] = field(default_factory=list)
+    trend: TrendAnalysisResult | None = None
 
     @property
     def is_empty(self) -> bool:
@@ -48,19 +47,19 @@ class MarketDataPipelineResult:
         """Number of validated records with features."""
         return len(self.features)
 
-    def to_feature_dicts(self) -> List[Dict[str, Any]]:
+    def to_feature_dicts(self) -> list[dict[str, Any]]:
         """Convert computed return and volatility features to flat dictionary list."""
         return [f.to_dict() for f in self.features]
 
-    def to_indicator_dicts(self) -> List[Dict[str, Any]]:
+    def to_indicator_dicts(self) -> list[dict[str, Any]]:
         """Convert computed moving average features to flat dictionary list."""
         return [ind.to_dict() for ind in self.indicators]
 
-    def to_candlestick_dicts(self) -> List[Dict[str, Any]]:
+    def to_candlestick_dicts(self) -> list[dict[str, Any]]:
         """Convert computed candlestick features to flat dictionary list."""
         return [c.to_dict() for c in self.candlesticks]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert entire pipeline summary to dictionary for logging and audits."""
         return {
             "symbol": self.symbol,
@@ -83,11 +82,11 @@ def process_market_data(
     sma_windows: Sequence[int] = (5, 10),
     ema_windows: Sequence[int] = (5, 10),
     rsi_periods: Sequence[int] = (14,),
-    macd_fast: Optional[int] = 12,
-    macd_slow: Optional[int] = 26,
-    macd_signal: Optional[int] = 9,
-    bb_window: Optional[int] = 20,
-    bb_multiplier: Optional[float] = 2.0,
+    macd_fast: int | None = 12,
+    macd_slow: int | None = 26,
+    macd_signal: int | None = 9,
+    bb_window: int | None = 20,
+    bb_multiplier: float | None = 2.0,
     bb_ddof: int = 0,
     atr_periods: Sequence[int] = (14,),
     roc_periods: Sequence[int] = (10,),
@@ -186,10 +185,10 @@ def process_market_data(
 
 def run_market_data_pipeline(
     symbol: str,
-    start_date: Optional[datetime] = None,
-    end_date: Optional[datetime] = None,
-    lookback_days: Optional[int] = None,
-    provider: Optional[BaseMarketDataProvider] = None,
+    start_date: datetime | None = None,
+    end_date: datetime | None = None,
+    lookback_days: int | None = None,
+    provider: BaseMarketDataProvider | None = None,
     interval: str = "1d",
     rolling_return_windows: Sequence[int] = (3, 5),
     volatility_windows: Sequence[int] = (5,),
@@ -197,11 +196,11 @@ def run_market_data_pipeline(
     sma_windows: Sequence[int] = (5, 10),
     ema_windows: Sequence[int] = (5, 10),
     rsi_periods: Sequence[int] = (14,),
-    macd_fast: Optional[int] = 12,
-    macd_slow: Optional[int] = 26,
-    macd_signal: Optional[int] = 9,
-    bb_window: Optional[int] = 20,
-    bb_multiplier: Optional[float] = 2.0,
+    macd_fast: int | None = 12,
+    macd_slow: int | None = 26,
+    macd_signal: int | None = 9,
+    bb_window: int | None = 20,
+    bb_multiplier: float | None = 2.0,
     bb_ddof: int = 0,
     atr_periods: Sequence[int] = (14,),
     roc_periods: Sequence[int] = (10,),
@@ -292,7 +291,7 @@ def run_market_data_pipeline(
 
 def fetch_live_quote(
     symbol: str,
-    provider: Optional[BaseMarketDataProvider] = None,
+    provider: BaseMarketDataProvider | None = None,
     max_staleness_seconds: int = 3600,
 ) -> LiveQuote:
     """Acquire latest near-real-time quote for an Indian equity symbol.

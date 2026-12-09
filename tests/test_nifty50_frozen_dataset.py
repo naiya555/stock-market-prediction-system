@@ -12,8 +12,6 @@ import hashlib
 import json
 from pathlib import Path
 
-import pytest
-
 ROOT = Path(__file__).resolve().parents[1]
 DATASET_DIR = ROOT / "research" / "datasets" / "nifty50"
 

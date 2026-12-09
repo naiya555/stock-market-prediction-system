@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
-from typing import Any, Sequence
+from typing import Any
 
 from app.core.logging_config import get_logger, sanitize_log_field
 from app.core.schemas import MarketOHLCV

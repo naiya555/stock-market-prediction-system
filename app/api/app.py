@@ -5,9 +5,9 @@ Configures FastAPI application instance, exception handling, logging, and route 
 
 import logging
 import os
-from pathlib import Path
 import time
-from typing import Any, Dict
+from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, status
 from fastapi.exceptions import RequestValidationError
@@ -157,7 +157,7 @@ def create_app() -> FastAPI:
         exc: Exception,
     ) -> JSONResponse:
         """Catch-all for unhandled exceptions without leaking stack traces or internal secrets."""
-        logger.error("Unhandled API exception on %s: %s", request.url.path, exc, exc_info=True)
+        logger.error("Unhandled API exception on %s: %s", request.url.path, exc, exc_info=exc)
         error_resp = ErrorResponse(
             error=ErrorDetail(
                 code="INTERNAL_SERVER_ERROR",

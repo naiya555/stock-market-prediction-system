@@ -5,10 +5,10 @@ to automatically route inference requests to the appropriate supported model or 
 Removes user-facing model selection burden from ordinary analysis workflows.
 """
 
+import logging
 from dataclasses import dataclass
 from enum import Enum
-import logging
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any
 
 from app.market.instruments import (
     BHARTIARTL_CANONICAL,
@@ -16,7 +16,6 @@ from app.market.instruments import (
     NIFTY_TELECOM_CANONICAL,
     RELIANCE_CANONICAL,
     TCS_CANONICAL,
-    is_equity,
     is_index,
     resolve_canonical_symbol,
 )
@@ -42,12 +41,12 @@ CapabilityStatus = InstrumentCapability
 class RoutingDecision:
     """Decision outcome of the centralized model routing service."""
 
-    routed_model: Optional[str]  # e.g. "ensemble", "xgboost", "lightgbm", or None if unsupported
+    routed_model: str | None  # e.g. "ensemble", "xgboost", "lightgbm", or None if unsupported
     is_supported: bool
     capability_status: InstrumentCapability
     reason: str
-    actionable_prerequisite: Optional[str] = None
-    components_selected: Optional[Dict[str, str]] = None
+    actionable_prerequisite: str | None = None
+    components_selected: dict[str, str] | None = None
 
 
 class ModelRouter:
@@ -63,10 +62,10 @@ class ModelRouter:
     4. Auditability: The selected model and routing decision are recorded in metadata.
     """
 
-    def __init__(self, prediction_service: Optional[Any] = None) -> None:
+    def __init__(self, prediction_service: Any | None = None) -> None:
         self.prediction_service = prediction_service
 
-    def inspect_instrument(self, symbol_or_alias: str) -> Tuple[str, InstrumentCapability, str, Optional[str]]:
+    def inspect_instrument(self, symbol_or_alias: str) -> tuple[str, InstrumentCapability, str, str | None]:
         """Inspect an instrument and return its canonical symbol, capability, reason, and prerequisite."""
         if not symbol_or_alias or not symbol_or_alias.strip():
             return "", InstrumentCapability.UNSUPPORTED_BY_CURRENT_MODEL, "Empty or invalid ticker symbol.", "Provide a valid NSE ticker symbol."
@@ -130,12 +129,12 @@ class ModelRouter:
     def route_prediction(
         self,
         symbol_or_alias: str,
-        requested_model: Optional[str] = None,
+        requested_model: str | None = None,
         has_news_or_events: bool = False,
         ollama_available: bool = False,
     ) -> RoutingDecision:
         """Automatically route a prediction request to the optimal model pipeline."""
-        canon, capability, reason, prerequisite = self.inspect_instrument(symbol_or_alias)
+        _canon, capability, reason, prerequisite = self.inspect_instrument(symbol_or_alias)
 
         if capability != InstrumentCapability.SUPPORTED_AND_READY:
             return RoutingDecision(

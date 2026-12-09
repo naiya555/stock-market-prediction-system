@@ -6,7 +6,7 @@ and domain validation rules against live market data.
 """
 
 import sys
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
 
 # Add project root to sys.path

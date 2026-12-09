@@ -4,8 +4,8 @@ Validates end-to-end integration of provider, cleaner, and return/volatility fea
 engine in offline mode without network access.
 """
 
-from datetime import datetime, timezone
-from typing import List, Sequence
+from collections.abc import Sequence
+from datetime import UTC, datetime
 
 import pytest
 
@@ -34,7 +34,7 @@ class MockMarketDataProvider(BaseMarketDataProvider):
         start_date: datetime,
         end_date: datetime,
         interval: str = "1d",
-    ) -> List[MarketOHLCV]:
+    ) -> list[MarketOHLCV]:
         return [r for r in self._records if r.symbol == symbol]
 
 
@@ -50,7 +50,7 @@ def _make_bar(
     """Helper to generate valid canonical MarketOHLCV bars."""
     return MarketOHLCV(
         symbol=symbol,
-        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=UTC),
         open=open_,
         high=max(high, open_, close),
         low=min(low, open_, close),

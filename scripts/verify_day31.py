@@ -12,13 +12,13 @@ Verifies:
    - Exits successfully for valid offline-only verification when live runtime is unavailable.
 """
 
-from datetime import datetime, timezone
 import json
-from pathlib import Path
 import sys
 import time
-from typing import Any, Dict, List, Optional
 import urllib.request
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -35,16 +35,13 @@ if str(project_root) not in sys.path:
 from app.core.logging_config import setup_logging
 from app.events.schemas import EventCategory, MacroEvent, StructuredEventValue
 from app.llm import (
-    BaseLLMClient,
+    NON_PREDICTIVE_QUALITATIVE_DISCLAIMER,
     LLMClientError,
     LLMContextExtraction,
     LLMDirection,
-    LLMParseError,
     LLMReasoningResult,
     LLMService,
-    LLMValidationError,
     MockLLMClient,
-    NON_PREDICTIVE_QUALITATIVE_DISCLAIMER,
     OllamaLLMClient,
 )
 from app.news.schemas import NewsArticle
@@ -90,8 +87,8 @@ def verify_offline_workflow() -> bool:
     article = NewsArticle(
         headline="Reliance outlines 5G expansion and green energy investment",
         source="Mint",
-        published_at=datetime(2026, 4, 15, 9, 30, tzinfo=timezone.utc),
-        ingested_at=datetime(2026, 4, 15, 9, 31, tzinfo=timezone.utc),
+        published_at=datetime(2026, 4, 15, 9, 30, tzinfo=UTC),
+        ingested_at=datetime(2026, 4, 15, 9, 31, tzinfo=UTC),
         symbols=("RELIANCE",),
     )
     event = MacroEvent(
@@ -99,8 +96,8 @@ def verify_offline_workflow() -> bool:
         category=EventCategory.MONETARY_POLICY,
         event_type="policy_rate",
         source_org="RBI",
-        published_at=datetime(2026, 4, 15, 8, 30, tzinfo=timezone.utc),
-        ingested_at=datetime(2026, 4, 15, 8, 30, tzinfo=timezone.utc),
+        published_at=datetime(2026, 4, 15, 8, 30, tzinfo=UTC),
+        ingested_at=datetime(2026, 4, 15, 8, 30, tzinfo=UTC),
         structured_value=StructuredEventValue(metric_name="repo_rate", value=6.5, unit="%"),
     )
 
@@ -143,9 +140,9 @@ def verify_offline_workflow() -> bool:
     return True
 
 
-def check_ollama_runtime(base_url: str = "http://127.0.0.1:11434", target_model: str = "gemma3:12b") -> Dict[str, Any]:
+def check_ollama_runtime(base_url: str = "http://127.0.0.1:11434", target_model: str = "gemma3:12b") -> dict[str, Any]:
     """Check Ollama daemon reachability and available models without downloading."""
-    status: Dict[str, Any] = {
+    status: dict[str, Any] = {
         "reachable": False,
         "models": [],
         "target_model_available": False,
@@ -170,7 +167,7 @@ def check_ollama_runtime(base_url: str = "http://127.0.0.1:11434", target_model:
     return status
 
 
-def run_live_smoke_test(client: OllamaLLMClient) -> Optional[Dict[str, Any]]:
+def run_live_smoke_test(client: OllamaLLMClient) -> dict[str, Any] | None:
     """Run a small, fast live generation smoke test using Ollama and Gemma 3 12B."""
     print("\n" + "=" * 70)
     print("STAGE 3: Live Inference Smoke Test (Gemma 3 12B)")
@@ -181,8 +178,8 @@ def run_live_smoke_test(client: OllamaLLMClient) -> Optional[Dict[str, Any]]:
     test_article = NewsArticle(
         headline="Tata Motors reports 12% rise in domestic passenger vehicle deliveries",
         source="Press Trust of India",
-        published_at=datetime.now(timezone.utc),
-        ingested_at=datetime.now(timezone.utc),
+        published_at=datetime.now(UTC),
+        ingested_at=datetime.now(UTC),
         symbols=("TATAMOTORS",),
         summary="Commercial vehicle volumes remained flat while electric vehicles showed steady traction.",
     )
@@ -228,7 +225,7 @@ def main() -> int:
     """Run full Day 31 verification."""
     setup_logging()
     print("Starting Day 31 LLM Integration Foundation Verification...")
-    print(f"Verification Timestamp: {datetime.now(timezone.utc).isoformat()}")
+    print(f"Verification Timestamp: {datetime.now(UTC).isoformat()}")
 
     # 1. Offline tests
     offline_ok = verify_offline_workflow()
@@ -247,7 +244,7 @@ def main() -> int:
         target_model=ollama_client.model_name,
     )
 
-    live_result: Optional[Dict[str, Any]] = None
+    live_result: dict[str, Any] | None = None
     if runtime_status["reachable"]:
         print(f"  Ollama Daemon Status: REACHABLE ({ollama_client.base_url}) - Latency: {runtime_status['latency_ms']}ms")
         print(f"  Available Models in Ollama: {runtime_status['models']}")
@@ -268,9 +265,9 @@ def main() -> int:
     print("\n" + "=" * 70)
     print("DAY 31 VERIFICATION SUMMARY")
     print("=" * 70)
-    print(f"  Offline Mock Tests:            PASS (100% deterministic)")
-    print(f"  Schema Contracts & Validation: PASS (Strict enum & timezone enforcement)")
-    print(f"  Zero-Fabrication Guarantees:   PASS (No fake targets or silent fallbacks)")
+    print("  Offline Mock Tests:            PASS (100% deterministic)")
+    print("  Schema Contracts & Validation: PASS (Strict enum & timezone enforcement)")
+    print("  Zero-Fabrication Guarantees:   PASS (No fake targets or silent fallbacks)")
     print(f"  Ollama Daemon Reachability:    {'ONLINE' if runtime_status['reachable'] else 'OFFLINE'}")
     print(f"  Gemma 3 12B Model Loaded:      {'YES' if runtime_status['target_model_available'] else 'NO'}")
     if live_result and live_result.get("success"):

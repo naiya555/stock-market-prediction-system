@@ -4,13 +4,13 @@ Acquires and normalizes official circulars, regulatory guidelines, and enforceme
 directly from the official SEBI RSS feed.
 """
 
-from datetime import datetime, timezone
 import email.utils
 import html
 import re
-from typing import Callable, List, Optional, Tuple
 import urllib.request
 import xml.etree.ElementTree as ET
+from collections.abc import Callable
+from datetime import UTC, datetime
 from zoneinfo import ZoneInfo
 
 from app.core.logging_config import get_logger
@@ -47,7 +47,7 @@ def _strip_html(text: str, max_length: int = 100_000) -> str:
     return " ".join(clean.split())
 
 
-def _parse_sebi_date(date_str: str) -> Tuple[datetime, str]:
+def _parse_sebi_date(date_str: str) -> tuple[datetime, str]:
     """Parse SEBI publication timestamp and localize to Asia/Kolkata (IST).
 
     Supports formats like '16 Oct, 2026 +0530' or standard RFC 2822.
@@ -92,7 +92,7 @@ class SEBIEventProvider(BaseEventProvider):
     def __init__(
         self,
         endpoint_url: str = SEBI_RSS_ENDPOINT,
-        fetcher: Optional[Callable[[str], str]] = None,
+        fetcher: Callable[[str], str] | None = None,
     ) -> None:
         """Initialize provider with endpoint URL and optional injected fetcher.
 
@@ -123,11 +123,11 @@ class SEBIEventProvider(BaseEventProvider):
 
     def fetch_events(
         self,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-        ingested_at: Optional[datetime] = None,
-    ) -> List[MacroEvent]:
+        ingested_at: datetime | None = None,
+    ) -> list[MacroEvent]:
         """Fetch and normalize official SEBI announcements.
 
         Args:
@@ -151,11 +151,11 @@ class SEBIEventProvider(BaseEventProvider):
     def _parse_xml(
         self,
         xml_content: str,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-        ingested_at: Optional[datetime] = None,
-    ) -> List[MacroEvent]:
+        ingested_at: datetime | None = None,
+    ) -> list[MacroEvent]:
         """Parse raw RSS XML into validated MacroEvent instances."""
         if not xml_content or not xml_content.strip():
             logger.warning("Received empty SEBI RSS XML payload")
@@ -171,8 +171,8 @@ class SEBIEventProvider(BaseEventProvider):
         except ET.ParseError as e:
             raise EventProviderError(f"Malformed SEBI RSS XML payload: {e}") from e
 
-        now_ist = ingested_at or datetime.now(timezone.utc).astimezone(IST)
-        events: List[MacroEvent] = []
+        now_ist = ingested_at or datetime.now(UTC).astimezone(IST)
+        events: list[MacroEvent] = []
 
         channel = root.find("channel")
         items = channel.findall("item") if channel is not None else root.findall(".//item")

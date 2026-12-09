@@ -1,15 +1,19 @@
 """Unit tests for core application configuration, logging, and schemas."""
 
-from datetime import datetime, timezone
 import logging
-import os
 import re
+from datetime import UTC, datetime
+
 import pytest
 
 from app.core.config import Settings, get_settings
 from app.core.logging_config import get_logger, setup_logging
-from app.core.schemas import DataSourceMetadata, MarketOHLCV, MarketQuote, ValidationError
-
+from app.core.schemas import (
+    DataSourceMetadata,
+    MarketOHLCV,
+    MarketQuote,
+    ValidationError,
+)
 
 # ==============================================================================
 # Configuration Tests
@@ -132,7 +136,7 @@ def test_logging_setup_and_logger():
 
 def test_valid_market_ohlcv_creation():
     """Verify valid MarketOHLCV bar is created and retains explicit point-in-time."""
-    dt = datetime(2026, 10, 7, 9, 15, tzinfo=timezone.utc)
+    dt = datetime(2026, 10, 7, 9, 15, tzinfo=UTC)
     bar = MarketOHLCV(
         symbol="RELIANCE",
         timestamp=dt,
@@ -173,7 +177,7 @@ def test_valid_market_ohlcv_creation():
     ],
 )
 def test_invalid_market_ohlcv_rejected(symbol, o, h, l, c, v, source, expected_err):
-    dt = datetime(2026, 10, 7, 10, 0, tzinfo=timezone.utc)
+    dt = datetime(2026, 10, 7, 10, 0, tzinfo=UTC)
     with pytest.raises(ValidationError, match=re.escape(expected_err)):
         MarketOHLCV(
             symbol=symbol,
@@ -204,7 +208,7 @@ def test_market_ohlcv_invalid_timestamp():
 
 def test_valid_market_quote_creation():
     """Verify valid current market quote creation and serialization."""
-    dt = datetime(2026, 10, 7, 15, 30, tzinfo=timezone.utc)
+    dt = datetime(2026, 10, 7, 15, 30, tzinfo=UTC)
     quote = MarketQuote(
         symbol="infy",
         timestamp=dt,
@@ -227,7 +231,7 @@ def test_valid_market_quote_creation():
 
 def test_invalid_market_quote_rejected():
     """Verify invalid quotes are rejected."""
-    dt = datetime.now(timezone.utc)
+    dt = datetime.now(UTC)
     with pytest.raises(ValidationError, match="price must be strictly positive"):
         MarketQuote(symbol="TCS", timestamp=dt, price=0.0, source="test")
 
@@ -237,7 +241,7 @@ def test_invalid_market_quote_rejected():
 
 def test_data_source_metadata():
     """Verify DataSourceMetadata validation and serialization."""
-    dt = datetime(2026, 10, 7, 12, 0, tzinfo=timezone.utc)
+    dt = datetime(2026, 10, 7, 12, 0, tzinfo=UTC)
     meta = DataSourceMetadata(
         source_name="bhavcopy_daily",
         retrieved_at=dt,

@@ -12,12 +12,11 @@ Executes the deliberate offline model training workflow (Phase 15 / ADR 10):
 """
 
 import argparse
-from datetime import datetime, timedelta, timezone
 import json
 import math
-from pathlib import Path
 import sys
-from typing import Any, Dict, List, Optional, Sequence
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -31,7 +30,7 @@ project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from app.core.logging_config import get_logger, setup_logging
+from app.core.logging_config import get_logger
 from app.market.instruments import get_instrument, is_index
 from app.market.pipeline import run_market_data_pipeline
 from app.market.providers.nifty_indices_provider import NiftyIndicesProvider
@@ -47,17 +46,14 @@ from app.training.feature_matrix import (
 from app.training.lightgbm_classifier import (
     HAS_LIGHTGBM,
     LightGBMConfig,
-    LightGBMDirectionClassifier,
 )
 from app.training.retraining import (
-    ModelReleaseStatus,
     ModelRetrainer,
     RetrainingResult,
 )
 from app.training.xgboost_classifier import (
     HAS_XGBOOST,
     XGBoostConfig,
-    XGBoostDirectionClassifier,
     split_chronological_holdout,
 )
 
@@ -142,7 +138,7 @@ def train_models_pipeline(
         0 on success (all target models promoted and verified), 1 on failure.
     """
     clean_sym = symbol.strip().upper()
-    target_models: List[str] = ["xgboost", "lightgbm"] if models == "both" else [models]
+    target_models: list[str] = ["xgboost", "lightgbm"] if models == "both" else [models]
 
     # Pre-check dependency availability
     for m in target_models:
@@ -174,7 +170,7 @@ def train_models_pipeline(
         provider = NiftyIndicesProvider()
     else:
         provider = YFinanceProvider()
-    cutoff_time = datetime.now(timezone.utc)
+    cutoff_time = datetime.now(UTC)
     start_time = cutoff_time - timedelta(days=lookback_days)
 
     print(f"\n[Step 1/5] Fetching historical market data for {clean_sym}...")
@@ -214,7 +210,7 @@ def train_models_pipeline(
         return 1
 
     # Step 3: Chronological Split with Outcome Embargo
-    print(f"\n[Step 3/5] Partitioning dataset chronologically with outcome embargo...")
+    print("\n[Step 3/5] Partitioning dataset chronologically with outcome embargo...")
     try:
         split = split_chronological_holdout(
             dataset,
@@ -236,9 +232,9 @@ def train_models_pipeline(
     print(f"  Holdout Eval Samples:   {split.test_rows} ({split.holdout_start_date} to {split.holdout_end_date})")
 
     # Step 4: Model Training, Holdout Evaluation & Gating
-    print(f"\n[Step 4/5] Training and evaluating candidate models with validation gates...")
+    print("\n[Step 4/5] Training and evaluating candidate models with validation gates...")
     retrainer = ModelRetrainer(models_dir=out_dir, repository=None)
-    results: Dict[str, RetrainingResult] = {}
+    results: dict[str, RetrainingResult] = {}
     all_promoted = True
 
     for model_name in target_models:
@@ -325,7 +321,7 @@ def train_models_pipeline(
         "feature_columns": dataset.feature_names,
         "target_definition": "next_session_direction (1=UP if next_close > current_close else 0=DOWN)",
         "models": {m: res.to_dict() for m, res in results.items()},
-        "updated_at": datetime.now(timezone.utc).isoformat(),
+        "updated_at": datetime.now(UTC).isoformat(),
     }
     meta_name = f"{clean_sym.lower()}_model_metadata.json" if clean_sym != "BHARTIARTL" else "model_metadata.json"
     meta_json_path = out_dir / meta_name

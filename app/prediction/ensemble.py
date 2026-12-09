@@ -14,24 +14,17 @@ Core Invariants:
    immutable persistence, outcome verification, and side-by-side performance evaluation.
 """
 
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from enum import Enum
-import json
 import logging
 import math
-from typing import TYPE_CHECKING, Any, Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Sequence
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from enum import Enum
+from typing import Any
 
 from app.core.logging_config import sanitize_log_field
 from app.core.schemas import ValidationError
-
-if TYPE_CHECKING:
-    from app.database.repository import PredictionRepository
-    from app.prediction.service import PredictionService
-
-from app.llm.client import MockLLMClient
 from app.llm.schemas import (
-    NON_PREDICTIVE_QUALITATIVE_DISCLAIMER,
     LLMDirection,
     LLMExplanationResult,
     LLMExplanationStatus,
@@ -109,7 +102,7 @@ class TargetRange:
     reference_price: float
     method: str = "atr_14"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -124,31 +117,31 @@ class EnsemblePredictionResult:
     symbol: str
     prediction_timestamp: str
     status: PredictionStatus
-    combined_direction: Optional[str]
-    combined_label: Optional[int]
-    combined_probability_up: Optional[float]
-    combined_probability_down: Optional[float]
+    combined_direction: str | None
+    combined_label: int | None
+    combined_probability_up: float | None
+    combined_probability_down: float | None
     agreement_status: EnsembleAgreement
-    weights_used: Dict[str, float]
-    ml_prediction: Optional[PredictionResult]
-    latest_input_timestamp: Optional[str] = None
-    llm_reasoning: Optional[LLMReasoningResult] = None
-    sentiment_summary: Optional[Dict[str, Any]] = None
-    integrated_positive_factors: Tuple[str, ...] = field(default_factory=tuple)
-    integrated_negative_factors: Tuple[str, ...] = field(default_factory=tuple)
-    downside_risks: Tuple[str, ...] = field(default_factory=tuple)
-    source_references: Tuple[str, ...] = field(default_factory=tuple)
-    target_range: Optional[TargetRange] = None
+    weights_used: dict[str, float]
+    ml_prediction: PredictionResult | None
+    latest_input_timestamp: str | None = None
+    llm_reasoning: LLMReasoningResult | None = None
+    sentiment_summary: dict[str, Any] | None = None
+    integrated_positive_factors: tuple[str, ...] = field(default_factory=tuple)
+    integrated_negative_factors: tuple[str, ...] = field(default_factory=tuple)
+    downside_risks: tuple[str, ...] = field(default_factory=tuple)
+    source_references: tuple[str, ...] = field(default_factory=tuple)
+    target_range: TargetRange | None = None
     model_name: str = "ensemble"
     model_version: str = "ensemble_v1"
     disclaimer: str = ENSEMBLE_DISCLAIMER
-    error_message: Optional[str] = None
-    quote_context: Optional[QuoteContext] = None
-    explanation: Optional[LLMExplanationResult] = None
-    requested_weights: Optional[Dict[str, float]] = None
-    fallback_reason: Optional[str] = None
+    error_message: str | None = None
+    quote_context: QuoteContext | None = None
+    explanation: LLMExplanationResult | None = None
+    requested_weights: dict[str, float] | None = None
+    fallback_reason: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert ensemble result to serializable dictionary."""
         return {
             "symbol": self.symbol,
@@ -212,7 +205,7 @@ class EnsemblePredictionResult:
         }
 
         # Expected movement can be derived from target range if calculated
-        expected_move: Optional[float] = None
+        expected_move: float | None = None
         expected_status: str = "UNSUPPORTED"
         if self.target_range and self.target_range.reference_price > 0:
             if self.combined_direction == "UP":
@@ -312,10 +305,10 @@ class EnsembleService:
 
     def __init__(
         self,
-        prediction_service: Optional[Any] = None,
-        llm_service: Optional[LLMService] = None,
-        repository: Optional[Any] = None,
-        default_weights: Optional[EnsembleWeights] = None,
+        prediction_service: Any | None = None,
+        llm_service: LLMService | None = None,
+        repository: Any | None = None,
+        default_weights: EnsembleWeights | None = None,
     ) -> None:
         """Initialize ensemble service with sub-services and configuration."""
         if prediction_service is not None:
@@ -356,7 +349,7 @@ class EnsembleService:
     def _evaluate_agreement(
         cls,
         ml_result: PredictionResult,
-        llm_result: Optional[LLMReasoningResult],
+        llm_result: LLMReasoningResult | None,
     ) -> EnsembleAgreement:
         """Determine categorical agreement/divergence between ML and LLM predictions."""
         if not llm_result:
@@ -393,13 +386,13 @@ class EnsembleService:
     def synthesize(
         self,
         ml_result: PredictionResult,
-        llm_result: Optional[LLMReasoningResult] = None,
-        sentiment_summary: Optional[Dict[str, Any]] = None,
-        current_price: Optional[float] = None,
-        atr_value: Optional[float] = None,
-        weights: Optional[EnsembleWeights] = None,
-        quote_context: Optional[QuoteContext] = None,
-        explanation: Optional[LLMExplanationResult] = None,
+        llm_result: LLMReasoningResult | None = None,
+        sentiment_summary: dict[str, Any] | None = None,
+        current_price: float | None = None,
+        atr_value: float | None = None,
+        weights: EnsembleWeights | None = None,
+        quote_context: QuoteContext | None = None,
+        explanation: LLMExplanationResult | None = None,
     ) -> EnsemblePredictionResult:
         """Synthesize pre-computed ML prediction and qualitative LLM reasoning.
 
@@ -420,8 +413,8 @@ class EnsembleService:
         """
         active_weights = weights or self.weights
         requested_w = {"ml": active_weights.ml_weight, "llm": active_weights.llm_weight}
-        fallback_reason: Optional[str] = None
-        now_iso = datetime.now(timezone.utc).isoformat()
+        fallback_reason: str | None = None
+        now_iso = datetime.now(UTC).isoformat()
         symbol = ml_result.symbol
         resolved_quote = quote_context or getattr(ml_result, "quote_context", None)
 
@@ -498,7 +491,7 @@ class EnsembleService:
         agreement = self._evaluate_agreement(ml_result, llm_result)
 
         # Target range calculation
-        target_range: Optional[TargetRange] = None
+        target_range: TargetRange | None = None
         if current_price is not None and current_price > 0:
             if atr_value is not None and atr_value > 0:
                 lower = max(0.01, round(current_price - atr_value, 2))
@@ -518,10 +511,10 @@ class EnsembleService:
                 )
 
         # Integrated factor rankings
-        pos_factors: List[str] = []
-        neg_factors: List[str] = []
-        downside: List[str] = []
-        sources: List[str] = []
+        pos_factors: list[str] = []
+        neg_factors: list[str] = []
+        downside: list[str] = []
+        sources: list[str] = []
 
         if llm_result:
             pos_factors.extend(llm_result.positive_factors)
@@ -565,12 +558,12 @@ class EnsembleService:
     def predict_ensemble(
         self,
         request: PredictionRequest,
-        articles: Optional[Sequence[Any]] = None,
-        events: Optional[Sequence[Any]] = None,
-        preloaded_ml_model: Optional[Any] = None,
-        current_price: Optional[float] = None,
-        atr_value: Optional[float] = None,
-        weights: Optional[EnsembleWeights] = None,
+        articles: Sequence[Any] | None = None,
+        events: Sequence[Any] | None = None,
+        preloaded_ml_model: Any | None = None,
+        current_price: float | None = None,
+        atr_value: float | None = None,
+        weights: EnsembleWeights | None = None,
         persist: bool = True,
     ) -> EnsemblePredictionResult:
         """Execute full multi-agent ensemble prediction pipeline.
@@ -602,8 +595,8 @@ class EnsembleService:
         )
 
         # Step 2: Run Qualitative LLM Reasoning / Evidence-Grounded Explanation
-        llm_result: Optional[LLMReasoningResult] = None
-        explanation: Optional[LLMExplanationResult] = None
+        llm_result: LLMReasoningResult | None = None
+        explanation: LLMExplanationResult | None = None
 
         if not articles and not events:
             explanation = LLMExplanationResult.no_context(

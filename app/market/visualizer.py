@@ -8,11 +8,11 @@ Uses the headless Agg backend of Matplotlib to operate reliably in server and
 CLI environments without requiring an active display.
 """
 
-from datetime import datetime
+from collections.abc import Sequence
 from pathlib import Path
-from typing import Dict, List, Optional, Sequence, Union
 
 import matplotlib
+
 matplotlib.use("Agg")  # Enforce headless rendering
 import matplotlib.dates as mdates
 import matplotlib.pyplot as plt
@@ -26,9 +26,9 @@ logger = get_logger(__name__)
 
 
 def plot_closing_prices(
-    records_or_features: Sequence[Union[MarketOHLCV, ReturnFeatures]],
-    output_path: Union[str, Path],
-    title: Optional[str] = None,
+    records_or_features: Sequence[MarketOHLCV | ReturnFeatures],
+    output_path: str | Path,
+    title: str | None = None,
 ) -> Path:
     """Generate a clean historical closing price chart.
 
@@ -95,8 +95,8 @@ def plot_closing_prices(
 
 def plot_daily_returns(
     features: Sequence[ReturnFeatures],
-    output_path: Union[str, Path],
-    title: Optional[str] = None,
+    output_path: str | Path,
+    title: str | None = None,
 ) -> Path:
     """Generate a clean daily percentage returns chart with positive/negative color coding.
 
@@ -132,7 +132,7 @@ def plot_daily_returns(
     fig, ax = plt.subplots(figsize=(10, 4.5), dpi=150)
 
     # Plot return bars
-    bars = ax.bar(dates, rets, color=colors, width=0.6, alpha=0.85, edgecolor="#333333", linewidth=0.5)
+    ax.bar(dates, rets, color=colors, width=0.6, alpha=0.85, edgecolor="#333333", linewidth=0.5)
 
     # Zero reference line
     ax.axhline(0, color="#333333", linestyle="--", linewidth=0.8, alpha=0.7)
@@ -163,9 +163,9 @@ def plot_daily_returns(
 
 def generate_market_charts(
     features: Sequence[ReturnFeatures],
-    output_dir: Union[str, Path] = "data/processed/charts",
-    symbol: Optional[str] = None,
-) -> Dict[str, Path]:
+    output_dir: str | Path = "data/processed/charts",
+    symbol: str | None = None,
+) -> dict[str, Path]:
     """Generate both closing price and daily return charts into the target directory.
 
     Args:

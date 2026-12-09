@@ -17,10 +17,10 @@ Tests:
 14. Sample count mismatch between X and y rejection.
 """
 
+import tempfile
 from datetime import datetime, timedelta
 from pathlib import Path
-import tempfile
-import unittest.mock as mock
+from unittest import mock
 
 import numpy as np
 import pandas as pd
@@ -28,14 +28,11 @@ import pytest
 
 from app.training.feature_matrix import (
     FEATURE_COLUMNS,
-    FeatureMatrixDataset,
 )
 from app.training.lightgbm_classifier import (
-    HAS_LIGHTGBM,
     LightGBMConfig,
     LightGBMDirectionClassifier,
 )
-from app.training.xgboost_classifier import compute_classification_metrics
 
 
 @pytest.fixture

@@ -22,40 +22,32 @@ Validates:
    - Non-causal disclaimer preservation
 """
 
-from datetime import date, datetime, time, timedelta
-import math
-from typing import Optional
-import pytest
+from datetime import date, datetime, time
 from zoneinfo import ZoneInfo
 
 from app.core.schemas import MarketOHLCV
 from app.events.aligner import (
-    AlignedEventSession,
     AlignmentStatus,
     EventSessionAligner,
     SessionPhase,
 )
 from app.events.calendar import (
-    ExchangeTradingCalendar,
     IST,
+    ExchangeTradingCalendar,
     MarketDataTradingCalendar,
 )
 from app.events.impact import (
-    AggregateImpactSummary,
-    EventImpactAnalyzer,
-    EventImpactMeasurement,
     NON_CAUSAL_DISCLAIMER,
+    EventImpactAnalyzer,
 )
 from app.events.schemas import (
     EventCategory,
     MacroEvent,
-    StructuredEventValue,
 )
-
 
 # --- Helper Fixtures ---
 
-def _make_bar(d: date, close: float, open_: Optional[float] = None, symbol: str = "TEST") -> MarketOHLCV:
+def _make_bar(d: date, close: float, open_: float | None = None, symbol: str = "TEST") -> MarketOHLCV:
     """Helper creating a valid daily MarketOHLCV record."""
     op = open_ if open_ is not None else close
     hi = max(op, close) + 1.0

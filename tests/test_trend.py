@@ -17,9 +17,8 @@ Validates:
 14. Serialization of SwingPoint and TrendAnalysisResult to dictionaries.
 """
 
-from datetime import datetime, timezone
 import math
-from typing import List
+from datetime import UTC, datetime
 
 import pytest
 
@@ -30,11 +29,9 @@ from app.market.trend import (
     TrendAnalysisResult,
     TrendClassification,
     analyze_market_trend,
-    classify_market_structure,
     compute_latest_trend,
     compute_rolling_trends,
     identify_swings,
-    label_market_structure,
 )
 
 
@@ -51,7 +48,7 @@ def _bar(
     valid_low = min(low, open_, close)
     return MarketOHLCV(
         symbol=symbol,
-        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=UTC),
         open=open_,
         high=valid_high,
         low=valid_low,
@@ -61,7 +58,7 @@ def _bar(
     )
 
 
-def _create_uptrend_bars() -> List[MarketOHLCV]:
+def _create_uptrend_bars() -> list[MarketOHLCV]:
     """Create a synthetic 15-bar series with clear Higher Highs and Higher Lows (k=2).
 
     Pivots:
@@ -71,7 +68,7 @@ def _create_uptrend_bars() -> List[MarketOHLCV]:
     Low 2 at day 11 (t=10): Low=105.0 -> HL (confirmed at day 13, t=12)
     High 3 at day 13 (t=12): High=135.0 -> HH (not yet confirmed if series ends at 14, but at 15 confirmed)
     """
-    bars: List[MarketOHLCV] = [
+    bars: list[MarketOHLCV] = [
         _bar(1, 100.0, 102.0, 98.0, 101.0),   # 0
         _bar(2, 101.0, 105.0, 100.0, 104.0),  # 1
         _bar(3, 104.0, 110.0, 102.0, 108.0),  # 2: Swing High 1 (110.0)
@@ -91,9 +88,9 @@ def _create_uptrend_bars() -> List[MarketOHLCV]:
     return bars
 
 
-def _create_downtrend_bars() -> List[MarketOHLCV]:
+def _create_downtrend_bars() -> list[MarketOHLCV]:
     """Create a synthetic 15-bar series with clear Lower Highs and Lower Lows (k=2)."""
-    bars: List[MarketOHLCV] = [
+    bars: list[MarketOHLCV] = [
         _bar(1, 140.0, 142.0, 138.0, 140.0),  # 0
         _bar(2, 140.0, 146.0, 139.0, 145.0),  # 1
         _bar(3, 145.0, 150.0, 142.0, 148.0),  # 2: Swing High 1 (150.0)
@@ -270,7 +267,7 @@ def test_missing_and_non_finite_values():
         high = float("nan")
         low = 90.0
         close = 100.0
-        timestamp = datetime(2026, 9, 8, 10, 0, tzinfo=timezone.utc)
+        timestamp = datetime(2026, 9, 8, 10, 0, tzinfo=UTC)
         symbol = "TEST"
 
     corrupted_bars = list(bars)
@@ -290,7 +287,7 @@ def test_invalid_ohlc_data():
         high = 80.0  # high < low is unphysical
         low = 120.0
         close = 90.0
-        timestamp = datetime(2026, 9, 8, 10, 0, tzinfo=timezone.utc)
+        timestamp = datetime(2026, 9, 8, 10, 0, tzinfo=UTC)
         symbol = "TEST"
 
     class MockNegativeBar:
@@ -298,7 +295,7 @@ def test_invalid_ohlc_data():
         high = -5.0
         low = -20.0
         close = -10.0
-        timestamp = datetime(2026, 9, 9, 10, 0, tzinfo=timezone.utc)
+        timestamp = datetime(2026, 9, 9, 10, 0, tzinfo=UTC)
         symbol = "TEST"
 
     corrupted_bars = list(bars)
@@ -323,7 +320,7 @@ def test_duplicate_highs_and_equal_price_tie_breaking():
         _bar(7, 99.0, 101.0, 97.0, 100.0),
     ]
 
-    highs, lows = identify_swings(bars, swing_window=2)
+    highs, _lows = identify_swings(bars, swing_window=2)
     # Exactly one swing high at index 2 (day 3) must be identified, not two
     assert len(highs) == 1
     assert highs[0].index == 2
@@ -414,8 +411,8 @@ def test_pipeline_trend_integration():
 
 def test_serialization_to_dict():
     """Verify SwingPoint and TrendAnalysisResult serialize to clean flat dictionaries."""
-    ts = datetime(2026, 9, 3, 10, 0, tzinfo=timezone.utc)
-    confirm_ts = datetime(2026, 9, 5, 10, 0, tzinfo=timezone.utc)
+    ts = datetime(2026, 9, 3, 10, 0, tzinfo=UTC)
+    confirm_ts = datetime(2026, 9, 5, 10, 0, tzinfo=UTC)
 
     sp = SwingPoint(
         index=2,
@@ -481,7 +478,7 @@ def test_assemble_feature_matrix_only_latest_speedup_and_equivalence():
 
     for col, val in fast_row.items():
         expected = full_last_row[col]
-        if val is None or (isinstance(val, float) and (val != val)):
-            assert expected is None or (isinstance(expected, float) and (expected != expected))
+        if val is None or (isinstance(val, float) and math.isnan(val)):
+            assert expected is None or (isinstance(expected, float) and math.isnan(expected))
         else:
             assert val == expected, f"Mismatch in feature '{col}': {val} vs {expected}"

@@ -2,20 +2,18 @@
 
 from __future__ import annotations
 
-from datetime import datetime
-from typing import Any, Dict, Iterable, Sequence
+from collections.abc import Iterable, Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
-
-from app.training.feature_matrix import FEATURE_COLUMNS, INDEX_FEATURE_COLUMNS
 
 
 def _finite(value: Any) -> bool:
     return value is not None and np.isfinite(float(value))
 
 
-def audit_data(symbol: str, raw: Sequence[Any], cleaned: Sequence[Any], summary: Any) -> Dict[str, Any]:
+def audit_data(symbol: str, raw: Sequence[Any], cleaned: Sequence[Any], summary: Any) -> dict[str, Any]:
     rows = sorted(cleaned, key=lambda row: row.timestamp)
     timestamps = [row.timestamp for row in rows]
     closes = np.array([float(row.close) for row in rows], dtype=float) if rows else np.array([])
@@ -149,7 +147,7 @@ def _regimes(frame: pd.DataFrame) -> pd.DataFrame:
     return out
 
 
-def baseline_audit(frame: pd.DataFrame) -> Dict[str, Any]:
+def baseline_audit(frame: pd.DataFrame) -> dict[str, Any]:
     close = frame["close"].astype(float)
     ret = close.pct_change()
     valid = ret.dropna()
@@ -178,7 +176,7 @@ def baseline_audit(frame: pd.DataFrame) -> Dict[str, Any]:
     }
 
 
-def uncertainty_audit(frame: pd.DataFrame) -> Dict[str, Any]:
+def uncertainty_audit(frame: pd.DataFrame) -> dict[str, Any]:
     errors = frame["close"].diff().dropna().to_numpy()
     if len(errors) < 100:
         return {"status": "UNAVAILABLE", "reason": "Fewer than 100 baseline residuals."}

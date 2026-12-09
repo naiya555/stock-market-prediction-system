@@ -4,10 +4,9 @@ Provides centralized, environment-aware configuration with safe defaults.
 Does not store or hardcode secrets. Supports overriding via .env / environment variables.
 """
 
-from dataclasses import dataclass, field
 import os
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Optional
 
 # Attempt to load local .env if python-dotenv is available
 try:
@@ -19,7 +18,7 @@ except ImportError:
 PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 
 
-def _resolve_relative_path(raw_path: Optional[str], default_path: Path) -> Path:
+def _resolve_relative_path(raw_path: str | None, default_path: Path) -> Path:
     """Resolve a raw path string against PROJECT_ROOT if relative, or return default."""
     if not raw_path or not raw_path.strip():
         return default_path
@@ -137,7 +136,7 @@ class Settings:
 
 
 # Cached singleton instance
-_settings: Optional[Settings] = None
+_settings: Settings | None = None
 
 
 def get_settings(reload: bool = False) -> Settings:

@@ -13,18 +13,14 @@ Validates:
 """
 
 from datetime import date, datetime, timedelta
-import math
+
 import pytest
-from zoneinfo import ZoneInfo
 
 from app.core.schemas import ValidationError
 from app.market.intraday import (
-    BaseIntradayDataProvider,
     IntradayCandle,
-    IntradayCleaningResult,
     IntradayEngine,
     IntradayInterval,
-    IntradayQualitySummary,
     SyntheticTestIntradayProvider,
     clean_intraday_candles,
 )
@@ -34,7 +30,6 @@ from app.market.session import IST
 @pytest.fixture
 def sample_valid_intraday_candles():
     """Series of clean, sequential 5-minute candles on a normal NSE trading session."""
-    session_date = date(2026, 10, 14)  # Wednesday
     base_time = datetime(2026, 10, 14, 9, 15, tzinfo=IST)
     candles = []
     prices = [

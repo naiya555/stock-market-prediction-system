@@ -13,14 +13,14 @@ Validates:
 10. IntradayEngine integration.
 """
 
-from datetime import date, datetime, timedelta
 import math
+from datetime import datetime, timedelta
+
 import pytest
 
 from app.market.intraday import (
     IntradayCandle,
     IntradayEngine,
-    IntradayFeatureRecord,
     IntradayInterval,
     OpeningRangeStatus,
     SyntheticTestIntradayProvider,
@@ -32,7 +32,6 @@ from app.market.session import IST
 @pytest.fixture
 def hand_calculated_session_5m():
     """Deterministic 6-bar 5-minute session with hand-calculated expected values."""
-    session_date = date(2026, 10, 14)
     base_time = datetime(2026, 10, 14, 9, 15, tzinfo=IST)
 
     # (open, high, low, close, volume)

@@ -6,21 +6,21 @@ Maintains strict separation between continuous market time-series observations
 and discrete regulatory/policy announcements.
 """
 
-from datetime import datetime, timedelta, timezone
-import math
-from typing import Any, Callable, Dict, List, Optional, Sequence
+from collections.abc import Callable, Sequence
+from datetime import UTC, datetime, timedelta
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.core.logging_config import get_logger
 from app.events.providers.base import BaseEventProvider, EventProviderError
-from app.events.schemas import EventCategory, ExternalMarketObservation, MacroEvent, StructuredEventValue
+from app.events.schemas import ExternalMarketObservation, MacroEvent
 
 logger = get_logger(__name__)
 
 IST = ZoneInfo("Asia/Kolkata")
 
 # Mapping of canonical series ID to provider ticker and unit
-SUPPORTED_EXTERNAL_SERIES: Dict[str, Dict[str, str]] = {
+SUPPORTED_EXTERNAL_SERIES: dict[str, dict[str, str]] = {
     "BRENT_CRUDE": {
         "ticker": "BZ=F",
         "name": "Brent Crude Oil",
@@ -44,7 +44,7 @@ class ExternalMarketProvider(BaseEventProvider):
 
     def __init__(
         self,
-        downloader: Optional[Callable[[str, datetime, datetime], List[Dict[str, Any]]]] = None,
+        downloader: Callable[[str, datetime, datetime], list[dict[str, Any]]] | None = None,
     ) -> None:
         """Initialize provider with optional injected downloader callable for offline testing.
 
@@ -64,7 +64,7 @@ class ExternalMarketProvider(BaseEventProvider):
         ticker: str,
         start_date: datetime,
         end_date: datetime,
-    ) -> List[Dict[str, Any]]:
+    ) -> list[dict[str, Any]]:
         """Fetch historical series from Yahoo Finance via yfinance."""
         import yfinance as yf
 
@@ -84,7 +84,7 @@ class ExternalMarketProvider(BaseEventProvider):
             if df.empty:
                 return []
 
-            results: List[Dict[str, Any]] = []
+            results: list[dict[str, Any]] = []
             for idx, row in df.iterrows():
                 ts = idx.to_pydatetime() if hasattr(idx, "to_pydatetime") else idx
                 if ts.tzinfo is None:
@@ -111,11 +111,11 @@ class ExternalMarketProvider(BaseEventProvider):
 
     def fetch_observations(
         self,
-        series_ids: Optional[Sequence[str]] = None,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
-        ingested_at: Optional[datetime] = None,
-    ) -> List[ExternalMarketObservation]:
+        series_ids: Sequence[str] | None = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
+        ingested_at: datetime | None = None,
+    ) -> list[ExternalMarketObservation]:
         """Fetch structured time-series measurements for requested external macro variables.
 
         Args:
@@ -130,12 +130,12 @@ class ExternalMarketProvider(BaseEventProvider):
             List of ExternalMarketObservation records sorted chronologically.
         """
         target_series = [s.strip().upper() for s in series_ids] if series_ids else list(SUPPORTED_EXTERNAL_SERIES.keys())
-        now_ist = datetime.now(timezone.utc).astimezone(IST)
+        now_ist = datetime.now(UTC).astimezone(IST)
         start = start_date or (now_ist.replace(hour=0, minute=0, second=0, microsecond=0))
         end = end_date or now_ist
         acq_time = ingested_at or now_ist
 
-        observations: List[ExternalMarketObservation] = []
+        observations: list[ExternalMarketObservation] = []
 
         for sid in target_series:
             meta = SUPPORTED_EXTERNAL_SERIES.get(sid)
@@ -153,10 +153,10 @@ class ExternalMarketProvider(BaseEventProvider):
                 raise EventProviderError(f"External market series '{sid}' fetch failed: {e}") from e
 
             # Compute daily returns across sequential observations
-            prev_close: Optional[float] = None
+            prev_close: float | None = None
             for bar in sorted(raw_bars, key=lambda b: b["timestamp"]):
                 close_px = float(bar["close"])
-                daily_ret: Optional[float] = None
+                daily_ret: float | None = None
                 if prev_close is not None and prev_close > 0.0:
                     daily_ret = round((close_px / prev_close) - 1.0, 6)
                 prev_close = close_px
@@ -180,11 +180,11 @@ class ExternalMarketProvider(BaseEventProvider):
 
     def fetch_events(
         self,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-        ingested_at: Optional[datetime] = None,
-    ) -> List[MacroEvent]:
+        ingested_at: datetime | None = None,
+    ) -> list[MacroEvent]:
         """Fetch observations and map into canonical MacroEvent records for unified pipeline consumption."""
         observations = self.fetch_observations(
             start_date=start_date,

@@ -5,7 +5,7 @@ from __future__ import annotations
 import csv
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,7 +23,7 @@ SYMBOLS = ["BHARTIARTL", "TCS", "NIFTY_50", "NIFTY_TELECOMMUNICATIONS"]
 
 def main() -> int:
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    end = datetime.now(timezone.utc)
+    end = datetime.now(UTC)
     results = []
     errors = []
     for symbol in SYMBOLS:

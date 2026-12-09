@@ -16,9 +16,8 @@ Validates:
 13. Compatibility with existing MarketDataPipelineResult and raw MarketOHLCV sequences.
 """
 
-from datetime import datetime, timezone
 import math
-from typing import List
+from datetime import UTC, datetime
 
 import numpy as np
 import pandas as pd
@@ -28,9 +27,6 @@ from app.core.schemas import MarketOHLCV
 from app.market.pipeline import process_market_data
 from app.training.feature_matrix import (
     FEATURE_COLUMNS,
-    FORBIDDEN_FEATURE_PATTERNS,
-    METADATA_COLUMNS,
-    TARGET_COLUMNS,
     FeatureMatrixDataset,
     assemble_feature_matrix,
     encode_candle_direction,
@@ -54,7 +50,7 @@ def _make_bar(
     v_low = min(low, open_, close)
     return MarketOHLCV(
         symbol=symbol,
-        timestamp=datetime(2026, month, day, 15, 30, tzinfo=timezone.utc),
+        timestamp=datetime(2026, month, day, 15, 30, tzinfo=UTC),
         open=open_,
         high=v_high,
         low=v_low,
@@ -64,7 +60,7 @@ def _make_bar(
     )
 
 
-def _create_synthetic_series(n_bars: int = 30) -> List[MarketOHLCV]:
+def _create_synthetic_series(n_bars: int = 30) -> list[MarketOHLCV]:
     """Create a synthetic sequence of n_bars valid daily bars with trending/fluctuating prices."""
     bars = []
     base_price = 100.0
@@ -159,7 +155,7 @@ def test_final_unlabeled_observation():
 
 def test_duplicate_timestamp_rejection():
     """Verify that duplicate timestamps raise a clear ValueError and halt assembly."""
-    ts = datetime(2026, 9, 5, 15, 30, tzinfo=timezone.utc)
+    ts = datetime(2026, 9, 5, 15, 30, tzinfo=UTC)
     dup_bars = [
         MarketOHLCV(
             symbol="TEST",

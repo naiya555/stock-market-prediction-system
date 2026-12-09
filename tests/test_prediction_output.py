@@ -11,9 +11,10 @@ Validates the structured prediction output contract using PredictionService and 
 8. Failure and degraded result output containment.
 """
 
-from datetime import datetime, timedelta, timezone
+from collections.abc import Sequence
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import List, Sequence
+
 import numpy as np
 import pandas as pd
 import pytest
@@ -54,10 +55,9 @@ class MockMarketDataProvider(BaseMarketDataProvider):
         start_date: datetime,
         end_date: datetime,
         interval: str = "1d",
-    ) -> List[MarketOHLCV]:
+    ) -> list[MarketOHLCV]:
         clean_sym = symbol.strip().upper()
-        if clean_sym.endswith(".NS"):
-            clean_sym = clean_sym[:-3]
+        clean_sym = clean_sym.removesuffix(".NS")
         return [
             r
             for r in self._records
@@ -68,10 +68,10 @@ class MockMarketDataProvider(BaseMarketDataProvider):
 def _create_mock_bars(
     symbol: str = "BHARTIARTL",
     n_bars: int = 70,
-    start_date: datetime = datetime(2026, 1, 1, tzinfo=timezone.utc),
-) -> List[MarketOHLCV]:
+    start_date: datetime = datetime(2026, 1, 1, tzinfo=UTC),
+) -> list[MarketOHLCV]:
     """Generate deterministic synthetic OHLCV sequence."""
-    bars: List[MarketOHLCV] = []
+    bars: list[MarketOHLCV] = []
     np.random.seed(42)
     base_price = 1000.0
 
@@ -136,7 +136,7 @@ def test_structured_prediction_output_schema_and_types(mock_prediction_context):
     req = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 10, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 10, tzinfo=UTC),
     )
     res = service.predict(req, preloaded_model=ctx["xgb_model"])
 
@@ -165,7 +165,7 @@ def test_uncalibrated_probability_transparency(mock_prediction_context):
     req = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 10, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 10, tzinfo=UTC),
     )
     res = service.predict(req, preloaded_model=ctx["xgb_model"])
 
@@ -185,7 +185,7 @@ def test_expected_movement_explicitly_unsupported(mock_prediction_context):
     req = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 10, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 10, tzinfo=UTC),
     )
     res = service.predict(req, preloaded_model=ctx["xgb_model"])
 
@@ -201,7 +201,7 @@ def test_prediction_result_to_dict_serialization(mock_prediction_context):
     req = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 10, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 10, tzinfo=UTC),
     )
     res = service.predict(req, preloaded_model=ctx["xgb_model"])
     d = res.to_dict()
@@ -234,7 +234,7 @@ def test_prediction_result_format_summary(mock_prediction_context):
     req = PredictionRequest(
         symbol="BHARTIARTL",
         model_name="xgboost",
-        as_of_date=datetime(2026, 3, 10, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 10, tzinfo=UTC),
     )
     res = service.predict(req, preloaded_model=ctx["xgb_model"])
     summary = res.format_summary()
@@ -258,7 +258,7 @@ def test_structured_error_output_contains_required_diagnostics(mock_prediction_c
         symbol="BHARTIARTL",
         model_name="xgboost",
         model_artifact_path=Path("non_existent_path.json"),
-        as_of_date=datetime(2026, 3, 10, tzinfo=timezone.utc),
+        as_of_date=datetime(2026, 3, 10, tzinfo=UTC),
     )
     res = service.predict(req)
 

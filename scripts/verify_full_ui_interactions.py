@@ -5,6 +5,7 @@ import os
 import subprocess
 import time
 import urllib.request
+
 import websockets
 
 CHROME_PATH = r"C:\Program Files\Google\Chrome\Application\chrome.exe"
@@ -60,7 +61,7 @@ class CDPClient:
 async def run_verification():
     os.makedirs(ARTIFACTS_DIR, exist_ok=True)
     print("=== STARTING REAL BROWSER CDP INTERACTION TEST ===")
-    print(f"Target UI: http://127.0.0.1:8000/ui")
+    print("Target UI: http://127.0.0.1:8000/ui")
     print(f"Artifacts output: {ARTIFACTS_DIR}")
 
     chrome_proc = subprocess.Popen([
@@ -90,7 +91,7 @@ async def run_verification():
         if not tabs:
             raise RuntimeError("Failed to query Chrome targets from CDP.")
 
-        target = [t for t in tabs if t.get("type") == "page"][0]
+        target = next(t for t in tabs if t.get("type") == "page")
         ws_url = target["webSocketDebuggerUrl"]
         print(f"Connected to CDP debugger at {ws_url}")
 

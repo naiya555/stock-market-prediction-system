@@ -19,9 +19,11 @@ Invariants & Constraints:
    Reliability diagram bins with zero samples are handled safely without NaNs.
 """
 
-from dataclasses import asdict, dataclass
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Sequence
+from dataclasses import dataclass
+from typing import Any
+
 import numpy as np
 from scipy import stats
 
@@ -35,13 +37,13 @@ class ReliabilityBin:
     """Bin summary in a reliability diagram."""
 
     bin_index: int
-    bin_range: Tuple[float, float]
+    bin_range: tuple[float, float]
     sample_count: int
-    mean_confidence: Optional[float]
-    empirical_accuracy: Optional[float]
-    calibration_gap: Optional[float]
+    mean_confidence: float | None
+    empirical_accuracy: float | None
+    calibration_gap: float | None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert bin to dictionary."""
         return {
             "bin_index": self.bin_index,
@@ -58,13 +60,13 @@ class ReliabilityDiagramResult:
     """Complete reliability diagram and calibration error metrics."""
 
     n_bins: int
-    bins: List[ReliabilityBin]
+    bins: list[ReliabilityBin]
     expected_calibration_error: float
     max_calibration_error: float
     brier_score: float
     log_loss: float
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert result to dictionary."""
         return {
             "n_bins": self.n_bins,
@@ -86,7 +88,7 @@ class ConfidenceInterval:
     lower_bound: float
     upper_bound: float
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert confidence interval to dictionary."""
         return {
             "metric_name": self.metric_name,
@@ -114,7 +116,7 @@ class PairedComparisonResult:
     is_significant: bool
     conclusion: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert paired comparison result to dictionary."""
         return {
             "model_a": self.model_a,
@@ -202,7 +204,7 @@ def compute_reliability_diagram(
     bin_indices = np.digitize(yp, bin_edges) - 1
     bin_indices = np.clip(bin_indices, 0, n_bins - 1)
 
-    bins: List[ReliabilityBin] = []
+    bins: list[ReliabilityBin] = []
     total_samples = len(yt)
     weighted_ece = 0.0
     max_mce = 0.0

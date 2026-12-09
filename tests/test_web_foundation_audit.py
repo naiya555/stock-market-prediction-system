@@ -24,31 +24,20 @@ Verifies:
 
 import hashlib
 from pathlib import Path
-from typing import List
 from unittest.mock import MagicMock
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from app.api.app import STATIC_DIR, create_app
 from app.api.dependencies import (
-    get_ensemble_service,
-    get_prediction_repository,
     get_prediction_service,
 )
 from app.prediction.contract import (
     PredictionDataQuality,
-    PredictionRequest,
     PredictionResult,
     PredictionStatus,
     QuoteContext,
-)
-from app.prediction.ensemble import (
-    EnsembleAgreement,
-    EnsemblePredictionResult,
-    EnsembleService,
-    EnsembleWeights,
-    TargetRange,
 )
 from app.prediction.service import PredictionService
 

@@ -4,11 +4,11 @@ Defines typed request and result containers, data quality metadata,
 and status enumerations for directional stock market prediction inference.
 """
 
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass
 from datetime import datetime
 from enum import Enum
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Union
+from typing import Any
 
 
 class PredictionStatus(str, Enum):
@@ -39,8 +39,8 @@ class PredictionRequest:
 
     symbol: str
     model_name: str = "xgboost"
-    model_artifact_path: Optional[Union[str, Path]] = None
-    as_of_date: Optional[datetime] = None
+    model_artifact_path: str | Path | None = None
+    as_of_date: datetime | None = None
     lookback_days: int = 5 * 365
     max_stale_days: int = 7
     allow_stale_data: bool = True
@@ -71,25 +71,25 @@ class QuoteContext:
     """
 
     symbol: str
-    last_price: Optional[float]
-    price_timestamp: Optional[str]
-    retrieved_at: Optional[str]
+    last_price: float | None
+    price_timestamp: str | None
+    retrieved_at: str | None
     source: str
     session_state: str
     freshness_status: str
     is_delayed: bool = True
     delay_minutes: int = 15
     price_type: str = "LAST_TRADED_PRICE"
-    open_price: Optional[float] = None
-    previous_close: Optional[float] = None
-    change: Optional[float] = None
-    change_percent: Optional[float] = None
+    open_price: float | None = None
+    previous_close: float | None = None
+    change: float | None = None
+    change_percent: float | None = None
     note: str = (
         "Last traded price reflects observed exchange/provider market data and is NOT a predicted "
         "opening or closing price. The directional model forecasts return direction (UP/DOWN), "
         "not explicit price targets. Quotes from Yahoo Finance are delayed by ~15 minutes."
     )
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
     @classmethod
     def from_live_quote(cls, quote: Any) -> "QuoteContext":
@@ -161,7 +161,7 @@ class QuoteContext:
             error_message=reason,
         )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize quote context to dictionary."""
         return asdict(self)
 
@@ -186,11 +186,11 @@ class PredictionDataQuality:
     cleaned_bars: int
     warmup_bars_required: int
     warmup_complete: bool
-    latest_bar_timestamp: Optional[str]
+    latest_bar_timestamp: str | None
     missing_feature_count: int
-    missing_features: List[str]
+    missing_features: list[str]
     is_stale: bool
-    stale_days: Optional[int]
+    stale_days: int | None
 
 
 @dataclass(frozen=True)
@@ -224,29 +224,29 @@ class PredictionResult:
 
     symbol: str
     prediction_timestamp: str
-    latest_input_timestamp: Optional[str]
+    latest_input_timestamp: str | None
     status: PredictionStatus
-    predicted_direction: Optional[str]
-    predicted_label: Optional[int]
-    probability_up: Optional[float]
-    probability_down: Optional[float]
+    predicted_direction: str | None
+    predicted_label: int | None
+    probability_up: float | None
+    probability_down: float | None
     model_name: str
     model_version: str
-    model_metadata: Dict[str, Any]
+    model_metadata: dict[str, Any]
     data_quality: PredictionDataQuality
     is_probability_calibrated: bool = False
     probability_calibration: str = "uncalibrated"
-    expected_movement: Optional[float] = None
+    expected_movement: float | None = None
     expected_movement_status: str = "UNSUPPORTED"
-    error_message: Optional[str] = None
-    quote_context: Optional[QuoteContext] = None
+    error_message: str | None = None
+    quote_context: QuoteContext | None = None
     disclaimer: str = (
         "The directional forecast predicts the binary sign of next-session close-to-close return "
         "(UP if Close_{t+1} > Close_t else DOWN). It does NOT predict target prices, percentage return "
         "magnitudes, trade duration, or stop-loss bounds, and does NOT constitute financial advice."
     )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize prediction result to dictionary."""
         data = asdict(self)
         data["status"] = self.status.value

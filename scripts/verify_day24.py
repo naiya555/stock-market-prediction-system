@@ -15,11 +15,9 @@ Validates:
 5. Strict artifact cleanup in try...finally block.
 """
 
-from datetime import datetime, timezone
-import json
-from pathlib import Path
 import sqlite3
 import sys
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -33,13 +31,10 @@ project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from app.database.connection import create_connection
 from app.database.repository import PredictionRepository
-from app.database.schema import initialize_database
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.prediction.contract import (
     PredictionRequest,
-    PredictionResult,
     PredictionStatus,
 )
 from app.prediction.service import (

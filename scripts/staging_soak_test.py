@@ -10,17 +10,16 @@ pending staging acceptance criterion.
 """
 
 import argparse
-from concurrent.futures import ThreadPoolExecutor, as_completed
-from dataclasses import dataclass, field
-from datetime import datetime, timezone
-import json
 import math
-from pathlib import Path
 import random
 import sys
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple, Union
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -45,7 +44,7 @@ def create_worker_session(pool_size: int = 10) -> requests.Session:
     return session
 
 
-def compute_percentile(sorted_values: List[float], percentile: float) -> float:
+def compute_percentile(sorted_values: list[float], percentile: float) -> float:
     """Compute percentile from sorted float list using linear interpolation.
 
     Equivalent to standard NumPy (method='linear') and Excel PERCENTILE.
@@ -58,8 +57,8 @@ def compute_percentile(sorted_values: List[float], percentile: float) -> float:
         return round(float(sorted_values[0]), 2)
     p = max(0.0, min(100.0, float(percentile)))
     idx = (p / 100.0) * (n - 1)
-    lower = int(math.floor(idx))
-    upper = int(math.ceil(idx))
+    lower = math.floor(idx)
+    upper = math.ceil(idx)
     weight = idx - lower
     val = sorted_values[lower] * (1.0 - weight) + sorted_values[upper] * weight
     return round(float(val), 2)
@@ -94,7 +93,7 @@ class EndpointStats:
     http_5xx: int = 0
     timeouts: int = 0
     network_errors: int = 0
-    latencies_ms: List[float] = field(default_factory=list)
+    latencies_ms: list[float] = field(default_factory=list)
     latency_min_ms: float = 0.0
     latency_max_ms: float = 0.0
     latency_mean_ms: float = 0.0
@@ -131,8 +130,8 @@ class RequestResult:
     duration_ms: float
     success: bool
     is_timeout: bool = False
-    error_type: Optional[str] = None
-    error: Optional[str] = None
+    error_type: str | None = None
+    error: str | None = None
 
 
 @dataclass
@@ -151,9 +150,9 @@ class SoakSummary:
     network_errors: int = 0
     duration_seconds: float = 0.0
     throughput_rps: float = 0.0
-    status_counts: Dict[int, int] = field(default_factory=dict)
-    endpoint_counts: Dict[str, int] = field(default_factory=dict)
-    latencies_ms: List[float] = field(default_factory=list)
+    status_counts: dict[int, int] = field(default_factory=dict)
+    endpoint_counts: dict[str, int] = field(default_factory=dict)
+    latencies_ms: list[float] = field(default_factory=list)
     latency_min_ms: float = 0.0
     latency_max_ms: float = 0.0
     latency_mean_ms: float = 0.0
@@ -163,7 +162,7 @@ class SoakSummary:
     latency_p99_ms: float = 0.0
     p95_sample_sufficient: bool = False
     p99_sample_sufficient: bool = False
-    endpoint_stats: Dict[str, EndpointStats] = field(default_factory=dict)
+    endpoint_stats: dict[str, EndpointStats] = field(default_factory=dict)
 
     def compute(self) -> None:
         """Compute summary percentiles, stability flags, and throughput."""
@@ -215,9 +214,9 @@ def execute_request_external(
     base_url: str,
     method: str,
     path: str,
-    payload: Optional[Dict[str, Any]] = None,
-    timeout: Union[float, Tuple[float, float]] = (2.0, 5.0),
-    session: Optional[requests.Session] = None,
+    payload: dict[str, Any] | None = None,
+    timeout: float | tuple[float, float] = (2.0, 5.0),
+    session: requests.Session | None = None,
 ) -> RequestResult:
     """Execute a single HTTP request against an external server."""
     url = f"{base_url.rstrip('/')}{path}"
@@ -276,7 +275,7 @@ def execute_request_inprocess(
     client: Any,
     method: str,
     path: str,
-    payload: Optional[Dict[str, Any]] = None,
+    payload: dict[str, Any] | None = None,
 ) -> RequestResult:
     """Execute a single HTTP request using FastAPI TestClient in-process."""
     endpoint = path.split("?")[0]
@@ -327,9 +326,9 @@ def execute_request_inprocess(
 def run_soak_simulation(
     total_requests: int = 100,
     concurrency: int = 5,
-    base_url: Optional[str] = None,
+    base_url: str | None = None,
     in_process: bool = True,
-    request_timeout: Union[float, Tuple[float, float]] = (2.0, 5.0),
+    request_timeout: float | tuple[float, float] = (2.0, 5.0),
 ) -> SoakSummary:
     """Run a bounded soak load test either in-process or against a target base URL."""
     summary = SoakSummary(total_requests=total_requests)
@@ -345,9 +344,9 @@ def run_soak_simulation(
         endpoints.extend([sc] * sc["weight"])
 
     start_total = time.perf_counter()
-    results: List[RequestResult] = []
+    results: list[RequestResult] = []
 
-    thread_sessions: Dict[int, requests.Session] = {}
+    thread_sessions: dict[int, requests.Session] = {}
     thread_sessions_lock = threading.Lock()
 
     def _get_thread_session() -> requests.Session:
@@ -444,7 +443,7 @@ def main() -> int:
     print("=" * 75)
     print("STAGING SOAK & LOAD TEST SIMULATION")
     print("=" * 75)
-    print(f"Timestamp:   {datetime.now(timezone.utc).isoformat()}")
+    print(f"Timestamp:   {datetime.now(UTC).isoformat()}")
     print(f"Requests:    {args.requests}")
     print(f"Concurrency: {args.concurrency}")
     print(f"Mode:        {'In-Process TestClient' if in_process else f'External URL ({args.base_url})'}")

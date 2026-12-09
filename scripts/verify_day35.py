@@ -5,9 +5,8 @@ acquisition via YFinanceProvider, freshness metrics, delay disclosures, and zero
 """
 
 import sys
-from datetime import date, datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo
 
 if hasattr(sys.stdout, "reconfigure"):
     try:
@@ -23,13 +22,11 @@ from app.core.schemas import MarketQuote, ValidationError
 from app.market.pipeline import fetch_live_quote
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.market.quote import (
-    DEFAULT_DELAY_DISCLAIMER,
     DataFreshnessStatus,
     LiveQuote,
 )
 from app.market.session import (
     IST,
-    MarketSessionInfo,
     MarketSessionState,
     get_market_session,
 )
@@ -161,11 +158,15 @@ def verify_quote_inference_integration() -> None:
 
     import numpy as np
     import pandas as pd
+
     from app.prediction.contract import PredictionRequest, PredictionStatus
     from app.prediction.ensemble import EnsembleService
     from app.prediction.service import PredictionService
     from app.training.feature_matrix import FEATURE_COLUMNS
-    from app.training.xgboost_classifier import XGBoostConfig, XGBoostDirectionClassifier
+    from app.training.xgboost_classifier import (
+        XGBoostConfig,
+        XGBoostDirectionClassifier,
+    )
 
     provider = YFinanceProvider()
     service = PredictionService(provider=provider)
@@ -192,7 +193,7 @@ def verify_quote_inference_integration() -> None:
     print(f"        - Clear Distinction:   Price type is '{res.quote_context.price_type}' (NOT predicted open/close)")
 
     # 2. Historical isolation check (look-ahead bias prevention)
-    hist_date = datetime(2026, 2, 1, tzinfo=timezone.utc)
+    hist_date = datetime(2026, 2, 1, tzinfo=UTC)
     req_hist = PredictionRequest(
         symbol="RELIANCE.NS",
         model_name="xgboost",

@@ -5,11 +5,12 @@ market data. Enforces missing-value detection, duplicate resolution, invalid-val
 rejection, timezone normalization to Asia/Kolkata, and chronological sorting.
 """
 
+import math
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime
-import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.core.logging_config import get_logger
@@ -30,9 +31,9 @@ class CleaningSummary:
     invalid_records_count: int
     rejected_count: int
     is_sorted: bool
-    rejection_reasons: List[str]
+    rejection_reasons: list[str]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert summary to dictionary representation."""
         return asdict(self)
 
@@ -41,7 +42,7 @@ class CleaningSummary:
 class CleaningResult:
     """Container holding cleaned MarketOHLCV records and the associated audit summary."""
 
-    records: List[MarketOHLCV]
+    records: list[MarketOHLCV]
     summary: CleaningSummary
 
 
@@ -51,12 +52,10 @@ def _is_missing(val: Any) -> bool:
         return True
     if isinstance(val, str) and not val.strip():
         return True
-    if isinstance(val, float) and math.isnan(val):
-        return True
-    return False
+    return bool(isinstance(val, float) and math.isnan(val))
 
 
-def _field_isclose(a: Optional[float], b: Optional[float], abs_tol: float = 1e-5) -> bool:
+def _field_isclose(a: float | None, b: float | None, abs_tol: float = 1e-5) -> bool:
     """Compare two float values for near-equality, treating None == None as True."""
     if a is None and b is None:
         return True
@@ -65,7 +64,7 @@ def _field_isclose(a: Optional[float], b: Optional[float], abs_tol: float = 1e-5
     return math.isclose(a, b, abs_tol=abs_tol)
 
 
-def _normalize_datetime(dt: Any, tz: ZoneInfo) -> Optional[datetime]:
+def _normalize_datetime(dt: Any, tz: ZoneInfo) -> datetime | None:
     """Normalize timestamp to timezone-aware datetime in target timezone.
 
     Preserves calendar session date for timezone-naive timestamps.
@@ -76,7 +75,7 @@ def _normalize_datetime(dt: Any, tz: ZoneInfo) -> Optional[datetime]:
     if isinstance(dt, str):
         try:
             parsed = datetime.fromisoformat(dt)
-        except Exception:
+        except ValueError:
             return None
     elif isinstance(dt, datetime):
         parsed = dt
@@ -92,7 +91,7 @@ def _normalize_datetime(dt: Any, tz: ZoneInfo) -> Optional[datetime]:
 
 
 def clean_market_data(
-    records: Sequence[Union[MarketOHLCV, Dict[str, Any]]],
+    records: Sequence[MarketOHLCV | dict[str, Any]],
     target_timezone: str = "Asia/Kolkata",
 ) -> CleaningResult:
     """Clean and validate historical market data records.
@@ -123,9 +122,9 @@ def clean_market_data(
 
     missing_records_count = 0
     invalid_records_count = 0
-    rejection_reasons: List[str] = []
+    rejection_reasons: list[str] = []
 
-    valid_candidates: List[MarketOHLCV] = []
+    valid_candidates: list[MarketOHLCV] = []
 
     for idx, item in enumerate(records):
         # Extract fields whether item is MarketOHLCV or Dict
@@ -280,13 +279,13 @@ def clean_market_data(
             continue
 
     # Group valid records by (symbol, timestamp) to handle duplicates
-    grouped: Dict[Tuple[str, datetime], List[MarketOHLCV]] = defaultdict(list)
+    grouped: dict[tuple[str, datetime], list[MarketOHLCV]] = defaultdict(list)
     for bar in valid_candidates:
         grouped[(bar.symbol, bar.timestamp)].append(bar)
 
     identical_duplicates_count = 0
     conflicting_duplicates_count = 0
-    deduplicated_records: List[MarketOHLCV] = []
+    deduplicated_records: list[MarketOHLCV] = []
 
     for (sym, ts), group in grouped.items():
         if len(group) == 1:

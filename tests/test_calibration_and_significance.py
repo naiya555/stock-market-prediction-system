@@ -1,14 +1,10 @@
 """Deterministic tests for probability calibration, reliability diagrams, and statistical significance (Day 62)."""
 
 import math
-from typing import List
-import numpy as np
+
 import pytest
 
 from app.history.calibration import (
-    ConfidenceInterval,
-    PairedComparisonResult,
-    ReliabilityDiagramResult,
     compute_log_loss,
     compute_mcnemar_paired_test,
     compute_reliability_diagram,
@@ -194,7 +190,8 @@ def test_calibration_partition_temporal_isolation_design():
     holdout_start = "2025-10-29"
 
     # Isolation Check 1: Training to Calibration
-    assert train_outcome_cutoff < cal_start, "Training outcome leaks into calibration!"
+    assert train_end < train_outcome_cutoff < cal_start, "Training outcome leaks into calibration!"
+    assert cal_end < cal_outcome_cutoff < holdout_start, "Calibration outcome leaks into holdout!"
 
     # Isolation Check 2: Calibration to Holdout
     assert cal_outcome_cutoff < holdout_start, "Calibration outcome leaks into holdout!"

@@ -4,10 +4,11 @@ Provides deterministic deduplication of syndicated news across multiple media ou
 and strict point-in-time session filtering to prevent temporal look-ahead leakage.
 """
 
+import re
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
 from datetime import datetime, timedelta
-import re
-from typing import Any, Dict, List, Optional, Sequence, Set
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.news.schemas import NewsArticle
@@ -22,9 +23,9 @@ class NewsDeduplicationSummary:
     total_input: int
     unique_count: int
     duplicates_removed: int
-    removed_ids: List[str]
+    removed_ids: list[str]
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert summary to dictionary representation."""
         return asdict(self)
 
@@ -33,10 +34,10 @@ class NewsDeduplicationSummary:
 class NewsCleaningResult:
     """Container holding deduplicated NewsArticle records and audit summary."""
 
-    articles: List[NewsArticle]
+    articles: list[NewsArticle]
     summary: NewsDeduplicationSummary
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert result to dictionary representation."""
         return {
             "articles": [a.to_dict() for a in self.articles],
@@ -86,24 +87,19 @@ def deduplicate_news(
     # Sort input by published_at ascending so earliest publication is treated as canonical origin
     sorted_inputs = sorted(articles, key=lambda a: a.published_at)
 
-    seen_ids: Set[str] = set()
-    seen_urls: Set[str] = set()
+    seen_ids: set[str] = set()
+    seen_urls: set[str] = set()
     # Map of normalized_headline -> list of (published_at, article_id)
-    seen_headlines: Dict[str, List[datetime]] = {}
+    seen_headlines: dict[str, list[datetime]] = {}
 
-    unique_articles: List[NewsArticle] = []
-    removed_ids: List[str] = []
+    unique_articles: list[NewsArticle] = []
+    removed_ids: list[str] = []
 
     for art in sorted_inputs:
         is_duplicate = False
 
         # Rule 1: Exact ID
-        if art.article_id in seen_ids:
-            is_duplicate = True
-            removed_ids.append(art.article_id)
-
-        # Rule 2: Exact URL
-        elif art.url and art.url in seen_urls:
+        if art.article_id in seen_ids or art.url and art.url in seen_urls:
             is_duplicate = True
             removed_ids.append(art.article_id)
 
@@ -152,8 +148,8 @@ def deduplicate_news(
 def filter_news_point_in_time(
     articles: Sequence[NewsArticle],
     as_of_time: datetime,
-    lookback_window: Optional[timedelta] = None,
-) -> List[NewsArticle]:
+    lookback_window: timedelta | None = None,
+) -> list[NewsArticle]:
     """Strictly filter news articles to prevent look-ahead bias before a given decision cutoff.
 
     Invariants:
@@ -171,7 +167,7 @@ def filter_news_point_in_time(
     Returns:
         List of eligible point-in-time NewsArticle records sorted descending by publication time.
     """
-    eligible: List[NewsArticle] = []
+    eligible: list[NewsArticle] = []
     min_time = (as_of_time - lookback_window) if lookback_window is not None else None
 
     for art in articles:

@@ -5,13 +5,12 @@ offline mock services, SQLite repository persistence, and error handling.
 Does NOT require network access or live Ollama inference.
 """
 
-from datetime import datetime, timedelta, timezone
 import sqlite3
-from typing import Any, Dict, List, Optional
+from datetime import UTC, datetime, timedelta
 from unittest.mock import MagicMock
 
-from fastapi.testclient import TestClient
 import pytest
+from fastapi.testclient import TestClient
 
 from app.api.app import create_app
 from app.api.dependencies import (
@@ -27,12 +26,11 @@ from app.database.repository import PredictionRepository
 from app.database.schema import initialize_database
 from app.events.providers.base import BaseEventProvider, EventProviderError
 from app.events.schemas import EventCategory, MacroEvent
+from app.llm.schemas import LLMDirection, LLMReasoningResult
 from app.news.providers.base import BaseNewsProvider, NewsProviderError
 from app.news.schemas import NewsArticle
-from app.llm.schemas import LLMDirection, LLMReasoningResult
 from app.prediction.contract import (
     PredictionDataQuality,
-    PredictionRequest,
     PredictionResult,
     PredictionStatus,
 )
@@ -40,11 +38,9 @@ from app.prediction.ensemble import (
     EnsembleAgreement,
     EnsemblePredictionResult,
     EnsembleService,
-    EnsembleWeights,
     TargetRange,
 )
 from app.prediction.service import PredictionService
-
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -163,7 +159,7 @@ def dummy_ensemble_result(dummy_prediction_result: PredictionResult) -> Ensemble
 class StubEventProvider(BaseEventProvider):
     """Stub event provider for deterministic API testing."""
 
-    def __init__(self, name: str, events: List[MacroEvent], fail: bool = False):
+    def __init__(self, name: str, events: list[MacroEvent], fail: bool = False):
         self._name = name
         self._events = events
         self._fail = fail
@@ -174,10 +170,10 @@ class StubEventProvider(BaseEventProvider):
 
     def fetch_events(
         self,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-    ) -> List[MacroEvent]:
+    ) -> list[MacroEvent]:
         if self._fail:
             raise EventProviderError(f"Simulated failure in provider '{self._name}'")
         return self._events[:limit]
@@ -186,7 +182,7 @@ class StubEventProvider(BaseEventProvider):
 class StubNewsProvider(BaseNewsProvider):
     """Stub news provider for deterministic API testing."""
 
-    def __init__(self, name: str, articles: List[NewsArticle], fail: bool = False):
+    def __init__(self, name: str, articles: list[NewsArticle], fail: bool = False):
         self._name = name
         self._articles = articles
         self._fail = fail
@@ -199,10 +195,10 @@ class StubNewsProvider(BaseNewsProvider):
     def fetch_news(
         self,
         symbol: str,
-        start_date: Optional[datetime] = None,
-        end_date: Optional[datetime] = None,
+        start_date: datetime | None = None,
+        end_date: datetime | None = None,
         limit: int = 50,
-    ) -> List[NewsArticle]:
+    ) -> list[NewsArticle]:
         self.call_count += 1
         if self._fail:
             raise NewsProviderError(f"Simulated failure in news provider '{self._name}'")
@@ -229,7 +225,7 @@ def client(
     app.dependency_overrides[get_prediction_repository] = lambda: test_repo
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble_service
-    app.dependency_overrides[get_event_providers] = lambda: []
+    app.dependency_overrides[get_event_providers] = list
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("mock_news", [])
 
     with TestClient(app) as test_client:
@@ -287,17 +283,16 @@ def test_health_endpoint_db_failure():
 
 def test_health_endpoint_model_storage_failure():
     """Verify health endpoint reports 503 degraded when model directory is missing."""
-    from unittest.mock import patch
     from pathlib import Path
+    from unittest.mock import patch
 
     app = create_app()
-    with patch.object(Path, "exists", return_value=False):
-        with TestClient(app) as test_client:
-            res = test_client.get("/api/health")
-            assert res.status_code == 503
-            data = res.json()
-            assert data["status"] == "degraded"
-            assert data["dependencies"]["models"]["status"] == "degraded"
+    with patch.object(Path, "exists", return_value=False), TestClient(app) as test_client:
+        res = test_client.get("/api/health")
+        assert res.status_code == 503
+        data = res.json()
+        assert data["status"] == "degraded"
+        assert data["dependencies"]["models"]["status"] == "degraded"
 
 
 def test_predict_validation_invalid_symbol(client: TestClient):
@@ -722,7 +717,7 @@ def test_events_empty(client: TestClient):
 
 def test_events_populated_and_filtered():
     """Verify events endpoint aggregates across providers and filters by category and source."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     ev_rbi = MacroEvent(
         title="RBI Repo Rate maintained at 6.50%",
         category=EventCategory.MONETARY_POLICY,
@@ -775,7 +770,7 @@ def test_events_populated_and_filtered():
 
 def test_events_provider_error_resilience():
     """Verify that a failing provider does not crash the endpoint for surviving providers."""
-    now = datetime.now(timezone.utc)
+    now = datetime.now(UTC)
     ev_surviving = MacroEvent(
         title="SEBI Circular on Margin Trading",
         category=EventCategory.REGULATORY,
@@ -812,7 +807,7 @@ def test_ensemble_prediction_receives_pit_news_and_events(
     dummy_ensemble_result: EnsemblePredictionResult,
 ):
     """Verify that ensemble API endpoint passes point-in-time filtered news and events to ensemble service."""
-    cutoff = datetime(2026, 10, 15, 12, 0, tzinfo=timezone.utc)
+    cutoff = datetime(2026, 10, 15, 12, 0, tzinfo=UTC)
 
     # Eligible past article
     past_art = NewsArticle(
@@ -905,7 +900,7 @@ def test_ensemble_prediction_lookback_window_exclusion(
     dummy_ensemble_result: EnsemblePredictionResult,
 ):
     """Verify that articles and events outside the lookback window are excluded."""
-    cutoff = datetime(2026, 10, 15, 12, 0, tzinfo=timezone.utc)
+    cutoff = datetime(2026, 10, 15, 12, 0, tzinfo=UTC)
 
     # Article from 20 days ago (news lookback is capped at 14 days)
     old_art = NewsArticle(
@@ -985,7 +980,7 @@ def test_ensemble_symbol_and_market_event_relevance_filtering(
     dummy_ensemble_result: EnsemblePredictionResult,
 ):
     """Verify that events matching the target symbol or broad market are passed, but irrelevant stock events are excluded."""
-    cutoff = datetime(2026, 10, 15, 12, 0, tzinfo=timezone.utc)
+    cutoff = datetime(2026, 10, 15, 12, 0, tzinfo=UTC)
 
     # Market-wide event (no affected symbols specified)
     broad_event = MacroEvent(
@@ -1119,8 +1114,8 @@ def test_ensemble_provider_failure_resilience(
         category=EventCategory.REGULATORY,
         event_type="notice",
         source_org="SEBI",
-        ingested_at=datetime.now(timezone.utc),
-        published_at=datetime.now(timezone.utc),
+        ingested_at=datetime.now(UTC),
+        published_at=datetime.now(UTC),
     )
     healthy_event_provider = StubEventProvider("healthy_event", [healthy_event], fail=False)
 
@@ -1190,7 +1185,7 @@ def test_ensemble_ollama_failure_or_timeout_fallback(
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("mock_news", [])
-    app.dependency_overrides[get_event_providers] = lambda: []
+    app.dependency_overrides[get_event_providers] = list
 
     with TestClient(app) as test_client:
         res = test_client.post("/api/predict", json={
@@ -1222,7 +1217,7 @@ def test_ensemble_response_accurately_reports_llm_contribution(
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("mock_news", [])
-    app.dependency_overrides[get_event_providers] = lambda: []
+    app.dependency_overrides[get_event_providers] = list
 
     with TestClient(app) as test_client:
         res = test_client.post("/api/predict", json={
@@ -1256,7 +1251,7 @@ def test_ensemble_history_persistence_single_entry(
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("mock_news", [])
-    app.dependency_overrides[get_event_providers] = lambda: []
+    app.dependency_overrides[get_event_providers] = list
 
     with TestClient(app) as test_client:
         res = test_client.post("/api/predict", json={
@@ -1308,7 +1303,7 @@ def test_ensemble_weights_requested_and_fallback_reason_in_api_response(
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("news", [])
-    app.dependency_overrides[get_event_providers] = lambda: []
+    app.dependency_overrides[get_event_providers] = list
 
     with TestClient(app) as test_client:
         res = test_client.post("/api/predict", json={

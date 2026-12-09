@@ -3,7 +3,7 @@
 import csv
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 import pandas as pd
@@ -17,7 +17,6 @@ from app.market.providers.nifty_indices_provider import NiftyIndicesProvider
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.training.feature_matrix import INDEX_FEATURE_COLUMNS, assemble_feature_matrix
 from app.training.regression_phase4 import TARGETS, evaluate_phase4_target
-
 
 OUTPUT = ROOT / "research" / "regression_phase4"
 SYMBOLS = ["BHARTIARTL", "TCS", "NIFTY_50", "NIFTY_TELECOMMUNICATIONS"]
@@ -140,7 +139,7 @@ def _report(results: list[dict]) -> str:
 
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    end = datetime.now(timezone.utc)
+    end = datetime.now(UTC)
     datasets = {symbol: _load(symbol, end) for symbol in SYMBOLS}
     results = []
     for symbol, dataset in datasets.items():
@@ -163,7 +162,7 @@ def main() -> None:
                 dataset, target_name, context=_context(datasets, symbol)
             ))
     (OUTPUT / "results.json").write_text(json.dumps({
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "gpu": {"available": True, "execution": "cpu_hist", "lightgbm_gpu": False},
         "results": results,
     }, indent=2), encoding="utf-8")

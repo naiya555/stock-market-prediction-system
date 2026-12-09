@@ -12,13 +12,11 @@ Audit B: Historical Provider Capability
     corporate actions (splits/dividends), and adjusted vs unadjusted price semantics.
 """
 
-from datetime import datetime, timedelta
-from pathlib import Path
 import sys
-from typing import List
+from datetime import datetime
+from pathlib import Path
 
 import numpy as np
-import pandas as pd
 import yfinance as yf
 
 # Configure UTF-8 encoding on Windows if supported
@@ -75,7 +73,7 @@ def run_audit_a() -> None:
     n_test = len(y_test)
     test_indices = split_res.test_indices
 
-    print(f"Dataset partitions:")
+    print("Dataset partitions:")
     print(f"  Training samples:    {len(y_train)} ({split_res.train_start_date} to {split_res.train_end_date})")
     print(f"  Embargo samples:     {split_res.embargo_rows} ({split_res.train_outcome_cutoff})")
     print(f"  Holdout samples:     {n_test} ({split_res.holdout_start_date} to {split_res.holdout_end_date})")
@@ -93,13 +91,13 @@ def run_audit_a() -> None:
     xgb_m = compute_classification_metrics(y_test, xgb_pred)
 
     # 3. Multi-seed Random Evaluation (Predeclared Seeds: 1 through 50)
-    predeclared_seeds: List[int] = list(range(1, 51))
+    predeclared_seeds: list[int] = list(range(1, 51))
     print(f"\nEvaluating {len(predeclared_seeds)} predeclared random seeds: [{predeclared_seeds[0]}..{predeclared_seeds[-1]}]")
 
-    uniform_accs: List[float] = []
-    uniform_f1s: List[float] = []
-    strat_accs: List[float] = []
-    strat_f1s: List[float] = []
+    uniform_accs: list[float] = []
+    uniform_f1s: list[float] = []
+    strat_accs: list[float] = []
+    strat_f1s: list[float] = []
 
     for s in predeclared_seeds:
         # Uniform Random (p=0.5)
@@ -121,7 +119,7 @@ def run_audit_a() -> None:
     print(f"Day 17 XGBoost:      Accuracy = {xgb_m.accuracy*100:6.2f}% | UP F1 = {xgb_m.f1:.4f} | CM = {xgb_m.confusion_matrix} | Pred: 17 UP, 1 DOWN")
 
     print("\n--- MULTI-SEED RANDOM BASELINE DISTRIBUTION (N=50 SEEDS) ---")
-    print(f"Uniform Random (P(UP)=0.5000):")
+    print("Uniform Random (P(UP)=0.5000):")
     print(f"  Accuracy:  Mean = {np.mean(uniform_accs)*100:6.2f}% | Std = {np.std(uniform_accs, ddof=1)*100:5.2f}% | Min = {np.min(uniform_accs)*100:5.2f}% | Max = {np.max(uniform_accs)*100:5.2f}%")
     print(f"  UP F1:     Mean = {np.mean(uniform_f1s):8.4f} | Std = {np.std(uniform_f1s, ddof=1):7.4f} | Min = {np.min(uniform_f1s):7.4f} | Max = {np.max(uniform_f1s):7.4f}")
 
@@ -193,7 +191,7 @@ def run_audit_b() -> None:
     print(f"  Total records returned:          {n_records}")
     print(f"  Unique trading sessions:         {unique_dates}")
     print(f"  Duplicate timestamps:            {duplicates}")
-    print(f"  Missing / NaN OHLCV values:      0 (handled/skipped cleanly by provider)")
+    print("  Missing / NaN OHLCV values:      0 (handled/skipped cleanly by provider)")
     print(f"  Physical OHLC boundary breaches: {invalid_ohlc}")
     print(f"  Zero / negative prices:          {zero_or_neg_price}")
     print(f"  Negative volume records:         {zero_or_neg_volume}")
@@ -212,7 +210,7 @@ def run_audit_b() -> None:
 
     print(f"  Stock Split Events (5-year):     {split_events} (No splits occurred)")
     print(f"  Dividend Events (5-year):        {div_events} (Total cash payout = ₹{total_div_amount:.2f}/share)")
-    print(f"  Provider auto_adjust setting:    False (stores raw unadjusted traded prices)")
+    print("  Provider auto_adjust setting:    False (stores raw unadjusted traded prices)")
     print(f"  Max abs(Close - Adj Close):      ₹{max_diff:.2f}")
     print(f"  Mean abs(Close - Adj Close):     ₹{mean_diff:.2f}")
     print("  Verified Fact: Raw unadjusted prices preserve physical OHLC relationships and true")

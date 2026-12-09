@@ -24,8 +24,9 @@ Evaluation Protocol:
 - Strict temporal isolation: zero future price or holdout outcome leakage.
 """
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, List, Optional, Sequence, Union
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -34,7 +35,6 @@ from app.core.logging_config import get_logger
 from app.training.feature_matrix import FeatureMatrixDataset
 from app.training.xgboost_classifier import (
     ChronologicalSplitResult,
-    ClassificationMetrics,
     XGBoostConfig,
     XGBoostDirectionClassifier,
     compute_classification_metrics,
@@ -44,7 +44,7 @@ from app.training.xgboost_classifier import (
 logger = get_logger(__name__)
 
 
-def _resolve_n_samples(X: Union[pd.DataFrame, np.ndarray, int, Sequence[Any]]) -> int:
+def _resolve_n_samples(X: pd.DataFrame | np.ndarray | int | Sequence[Any]) -> int:
     """Validate and resolve positive sample count from input container or count integer."""
     if isinstance(X, bool):
         raise TypeError(f"Invalid input: boolean value {X} cannot be used as sample count.")
@@ -76,14 +76,14 @@ class MajorityClassClassifier:
         if tie_break_class not in (0, 1):
             raise ValueError(f"tie_break_class must be 0 or 1, got {tie_break_class}")
         self.tie_break_class = tie_break_class
-        self.majority_class_: Optional[int] = None
-        self.class_counts_: Dict[int, int] = {}
+        self.majority_class_: int | None = None
+        self.class_counts_: dict[int, int] = {}
         self.is_fitted: bool = False
 
     def fit(
         self,
-        y: Union[np.ndarray, pd.Series, Sequence[int]],
-        X: Optional[Union[pd.DataFrame, np.ndarray]] = None,
+        y: np.ndarray | pd.Series | Sequence[int],
+        X: pd.DataFrame | np.ndarray | None = None,
     ) -> "MajorityClassClassifier":
         """Determine majority class from training labels.
 
@@ -124,7 +124,7 @@ class MajorityClassClassifier:
         )
         return self
 
-    def predict(self, X: Union[pd.DataFrame, np.ndarray, int, Sequence[Any]]) -> np.ndarray:
+    def predict(self, X: pd.DataFrame | np.ndarray | int | Sequence[Any]) -> np.ndarray:
         """Predict majority class for each sample.
 
         Args:
@@ -139,7 +139,7 @@ class MajorityClassClassifier:
         n_samples = _resolve_n_samples(X)
         return np.full(n_samples, self.majority_class_, dtype=int)
 
-    def predict_proba(self, X: Union[pd.DataFrame, np.ndarray, int, Sequence[Any]]) -> np.ndarray:
+    def predict_proba(self, X: pd.DataFrame | np.ndarray | int | Sequence[Any]) -> np.ndarray:
         """Return deterministic probability estimates.
 
         Assigns probability 1.0 to the majority class and 0.0 to the minority class.
@@ -167,7 +167,7 @@ class RandomClassifier:
         self,
         policy: str = "uniform",
         random_state: int = 42,
-        custom_p: Optional[float] = None,
+        custom_p: float | None = None,
     ) -> None:
         """Initialize random classifier.
 
@@ -178,20 +178,19 @@ class RandomClassifier:
         """
         if policy not in ("uniform", "stratified", "custom"):
             raise ValueError(f"Unknown policy '{policy}'. Must be 'uniform', 'stratified', or 'custom'.")
-        if policy == "custom":
-            if custom_p is None or not (0.0 <= custom_p <= 1.0):
-                raise ValueError("custom_p must be a float in [0.0, 1.0] when policy is 'custom'.")
+        if policy == "custom" and (custom_p is None or not (0.0 <= custom_p <= 1.0)):
+            raise ValueError("custom_p must be a float in [0.0, 1.0] when policy is 'custom'.")
 
         self.policy = policy
         self.random_state = random_state
         self.custom_p = custom_p
-        self.p_: Optional[float] = None
+        self.p_: float | None = None
         self.is_fitted: bool = False
 
     def fit(
         self,
-        y: Optional[Union[np.ndarray, pd.Series, Sequence[int]]] = None,
-        X: Optional[Union[pd.DataFrame, np.ndarray]] = None,
+        y: np.ndarray | pd.Series | Sequence[int] | None = None,
+        X: pd.DataFrame | np.ndarray | None = None,
     ) -> "RandomClassifier":
         """Configure class probability according to policy.
 
@@ -227,7 +226,7 @@ class RandomClassifier:
         )
         return self
 
-    def predict(self, X: Union[pd.DataFrame, np.ndarray, int, Sequence[Any]]) -> np.ndarray:
+    def predict(self, X: pd.DataFrame | np.ndarray | int | Sequence[Any]) -> np.ndarray:
         """Generate pseudo-random binary predictions with fixed seed.
 
         Args:
@@ -243,7 +242,7 @@ class RandomClassifier:
         rng = np.random.RandomState(self.random_state)
         return rng.binomial(n=1, p=self.p_, size=n_samples).astype(int)
 
-    def predict_proba(self, X: Union[pd.DataFrame, np.ndarray, int, Sequence[Any]]) -> np.ndarray:
+    def predict_proba(self, X: pd.DataFrame | np.ndarray | int | Sequence[Any]) -> np.ndarray:
         """Return expected class probability distribution."""
         if not self.is_fitted or self.p_ is None:
             raise ValueError("Classifier is not fitted. Call fit() before predict_proba().")
@@ -263,14 +262,14 @@ class BaselineComparisonRow:
     precision_up: float
     recall_up: float
     f1_up: float
-    confusion_matrix: List[List[int]]
+    confusion_matrix: list[list[int]]
     pred_up_count: int
     pred_down_count: int
     correct_up_count: int
     correct_down_count: int
     total_samples: int
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize row to dictionary."""
         return asdict(self)
 
@@ -281,20 +280,20 @@ class BaselineComparisonReport:
 
     symbol: str
     holdout_sessions: int
-    holdout_start_date: Optional[str]
-    holdout_end_date: Optional[str]
+    holdout_start_date: str | None
+    holdout_end_date: str | None
     train_sessions: int
     train_up_count: int
     train_down_count: int
     train_majority_class: int
-    rows: List[BaselineComparisonRow]
+    rows: list[BaselineComparisonRow]
     best_strategy_by_accuracy: str
     best_strategy_by_f1: str
     xgboost_beat_majority: bool
     xgboost_beat_random: bool
     up_bias_detected: bool
-    lightgbm_beat_majority: Optional[bool] = None
-    lightgbm_beat_random: Optional[bool] = None
+    lightgbm_beat_majority: bool | None = None
+    lightgbm_beat_random: bool | None = None
 
     def summary_table(self) -> str:
         """Format comparison report as a GitHub-flavored Markdown table."""
@@ -317,7 +316,7 @@ class BaselineComparisonReport:
             lines.append(line)
         return "\n".join(lines)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize complete comparison report."""
         return {
             "symbol": self.symbol,
@@ -341,7 +340,7 @@ class BaselineComparisonReport:
 
 def _build_comparison_row(
     strategy_name: str,
-    y_true: Union[np.ndarray, pd.Series],
+    y_true: np.ndarray | pd.Series,
     y_pred: np.ndarray,
 ) -> BaselineComparisonRow:
     """Helper to construct comparison row using canonical compute_classification_metrics."""
@@ -365,11 +364,11 @@ def _build_comparison_row(
 
 
 def evaluate_baseline_comparison(
-    split: Union[ChronologicalSplitResult, FeatureMatrixDataset],
-    xgboost_config: Optional[XGBoostConfig] = None,
+    split: ChronologicalSplitResult | FeatureMatrixDataset,
+    xgboost_config: XGBoostConfig | None = None,
     random_seed: int = 42,
     include_lightgbm: bool = False,
-    lightgbm_config: Optional[Any] = None,
+    lightgbm_config: Any | None = None,
 ) -> BaselineComparisonReport:
     """Execute fair, leakage-safe baseline evaluation across models on identical holdout.
 

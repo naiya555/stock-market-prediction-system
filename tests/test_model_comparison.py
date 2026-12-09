@@ -10,19 +10,15 @@ Validates:
 7. FastAPI GET /api/history/compare endpoint serialization and filtering.
 """
 
-from datetime import datetime, timezone
 import json
 from unittest.mock import MagicMock
-import pytest
+
 from fastapi.testclient import TestClient
 
 from app.api.app import create_app
 from app.api.dependencies import get_prediction_repository
 from app.history.comparison import (
-    ComparativeEvaluationReport,
     ModelComparator,
-    ModelPerformanceRow,
-    PairwiseComparison,
 )
 
 
@@ -34,7 +30,7 @@ def _build_test_record(
     prob_up: float,
     act_dir: str,
     act_label: int,
-    raw_result: dict = None,
+    raw_result: dict | None = None,
 ) -> dict:
     """Helper to build a joined prediction/actual record dict."""
     return {

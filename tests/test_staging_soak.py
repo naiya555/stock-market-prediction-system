@@ -1,12 +1,9 @@
-from pathlib import Path
 from unittest.mock import MagicMock, patch
-import pytest
+
 import requests
 
 from scripts.run_dependency_audit import perform_dependency_audit
 from scripts.staging_soak_test import (
-    EndpointStats,
-    RequestResult,
     SoakSummary,
     classify_http_outcome,
     compute_percentile,
@@ -144,7 +141,7 @@ def test_soak_simulation_bounded_inprocess():
     assert summary.latency_min_ms > 0.0
     assert summary.throughput_rps > 0.0
     assert len(summary.endpoint_stats) > 0
-    for ep_name, ep in summary.endpoint_stats.items():
+    for ep in summary.endpoint_stats.values():
         assert ep.total_requests > 0
         assert ep.http_2xx == ep.total_requests
 
@@ -178,7 +175,9 @@ def test_soak_main_rejects_incomplete_run():
     )
     incomplete_summary.compute()
 
-    with patch("scripts.staging_soak_test.run_soak_simulation", return_value=incomplete_summary):
-        with patch("sys.argv", ["staging_soak_test.py", "--requests", "50"]):
-            exit_code = main()
-            assert exit_code == 1, "main() must return 1 on incomplete run"
+    with (
+        patch("scripts.staging_soak_test.run_soak_simulation", return_value=incomplete_summary),
+        patch("sys.argv", ["staging_soak_test.py", "--requests", "50"]),
+    ):
+        exit_code = main()
+        assert exit_code == 1, "main() must return 1 on incomplete run"

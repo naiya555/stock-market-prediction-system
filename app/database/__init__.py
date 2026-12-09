@@ -15,10 +15,10 @@ from app.database.schema import (
 )
 
 __all__ = [
+    "SCHEMA_SQL",
+    "PredictionRepository",
     "create_connection",
     "db_session",
     "get_default_db_path",
     "initialize_database",
-    "PredictionRepository",
-    "SCHEMA_SQL",
 ]

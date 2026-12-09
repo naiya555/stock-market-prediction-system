@@ -9,11 +9,12 @@ Candlestick features quantify single-bar geometric price action and intra-sessio
 dynamics; they do not constitute guaranteed buy/sell signals or predictive forecasts.
 """
 
+import math
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import datetime
-import math
-from typing import Any, Dict, List, Optional, Sequence
+from typing import Any
 
 from app.core.logging_config import get_logger
 from app.core.schemas import MarketOHLCV
@@ -31,74 +32,74 @@ class CandlestickFeatures:
 
     symbol: str
     timestamp: datetime
-    open: Optional[float]
-    high: Optional[float]
-    low: Optional[float]
-    close: Optional[float]
-    candle_body: Optional[float]
-    candle_body_abs: Optional[float]
-    candle_range: Optional[float]
-    candle_upper_wick: Optional[float]
-    candle_lower_wick: Optional[float]
-    candle_body_ratio: Optional[float]
-    candle_upper_wick_ratio: Optional[float]
-    candle_lower_wick_ratio: Optional[float]
-    candle_close_location: Optional[float]
-    candle_body_return_pct: Optional[float]
-    candle_direction: Optional[str]
+    open: float | None
+    high: float | None
+    low: float | None
+    close: float | None
+    candle_body: float | None
+    candle_body_abs: float | None
+    candle_range: float | None
+    candle_upper_wick: float | None
+    candle_lower_wick: float | None
+    candle_body_ratio: float | None
+    candle_upper_wick_ratio: float | None
+    candle_lower_wick_ratio: float | None
+    candle_close_location: float | None
+    candle_body_return_pct: float | None
+    candle_direction: str | None
 
     @property
-    def body(self) -> Optional[float]:
+    def body(self) -> float | None:
         """Convenience alias for candle_body."""
         return self.candle_body
 
     @property
-    def body_abs(self) -> Optional[float]:
+    def body_abs(self) -> float | None:
         """Convenience alias for candle_body_abs."""
         return self.candle_body_abs
 
     @property
-    def range(self) -> Optional[float]:
+    def range(self) -> float | None:
         """Convenience alias for candle_range."""
         return self.candle_range
 
     @property
-    def upper_wick(self) -> Optional[float]:
+    def upper_wick(self) -> float | None:
         """Convenience alias for candle_upper_wick."""
         return self.candle_upper_wick
 
     @property
-    def lower_wick(self) -> Optional[float]:
+    def lower_wick(self) -> float | None:
         """Convenience alias for candle_lower_wick."""
         return self.candle_lower_wick
 
     @property
-    def body_ratio(self) -> Optional[float]:
+    def body_ratio(self) -> float | None:
         """Convenience alias for candle_body_ratio."""
         return self.candle_body_ratio
 
     @property
-    def upper_wick_ratio(self) -> Optional[float]:
+    def upper_wick_ratio(self) -> float | None:
         """Convenience alias for candle_upper_wick_ratio."""
         return self.candle_upper_wick_ratio
 
     @property
-    def lower_wick_ratio(self) -> Optional[float]:
+    def lower_wick_ratio(self) -> float | None:
         """Convenience alias for candle_lower_wick_ratio."""
         return self.candle_lower_wick_ratio
 
     @property
-    def close_location(self) -> Optional[float]:
+    def close_location(self) -> float | None:
         """Convenience alias for candle_close_location."""
         return self.candle_close_location
 
     @property
-    def body_return_pct(self) -> Optional[float]:
+    def body_return_pct(self) -> float | None:
         """Convenience alias for candle_body_return_pct."""
         return self.candle_body_return_pct
 
     @property
-    def direction(self) -> Optional[str]:
+    def direction(self) -> str | None:
         """Convenience alias for candle_direction."""
         return self.candle_direction
 
@@ -117,7 +118,7 @@ class CandlestickFeatures:
         """Whether the candle direction is strictly neutral."""
         return self.candle_direction == "neutral"
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert candlestick features to a flat dictionary for tabular analysis and ML datasets."""
         return {
             "symbol": self.symbol,
@@ -145,7 +146,7 @@ def calculate_single_candlestick(
     high: Any,
     low: Any,
     close: Any,
-    timestamp: Optional[datetime] = None,
+    timestamp: datetime | None = None,
     symbol: str = "UNKNOWN",
 ) -> CandlestickFeatures:
     """Calculate candlestick features for a single OHLC observation.
@@ -300,12 +301,12 @@ def calculate_single_candlestick(
 
 def calculate_candlestick_features(
     open_prices: Any,
-    high_prices: Optional[Sequence[Any]] = None,
-    low_prices: Optional[Sequence[Any]] = None,
-    close_prices: Optional[Sequence[Any]] = None,
-    timestamps: Optional[Sequence[datetime]] = None,
+    high_prices: Sequence[Any] | None = None,
+    low_prices: Sequence[Any] | None = None,
+    close_prices: Sequence[Any] | None = None,
+    timestamps: Sequence[datetime] | None = None,
     symbol: str = "UNKNOWN",
-) -> List[CandlestickFeatures]:
+) -> list[CandlestickFeatures]:
     """Calculate candlestick features across a sequence of market observations.
 
     Accepts either:
@@ -340,7 +341,7 @@ def calculate_candlestick_features(
         if not records_list:
             return []
 
-        out: List[CandlestickFeatures] = []
+        out: list[CandlestickFeatures] = []
         for r in records_list:
             if hasattr(r, "open") and hasattr(r, "high") and hasattr(r, "low") and hasattr(r, "close"):
                 r_sym = getattr(r, "symbol", symbol)
@@ -377,7 +378,7 @@ def calculate_candlestick_features(
     if ts_list is not None and len(ts_list) != n:
         raise ValueError(f"Timestamps sequence length ({len(ts_list)}) must match prices ({n})")
 
-    out_features: List[CandlestickFeatures] = []
+    out_features: list[CandlestickFeatures] = []
     for i in range(n):
         ts = ts_list[i] if ts_list is not None else None
         feat = calculate_single_candlestick(
@@ -395,7 +396,7 @@ def calculate_candlestick_features(
 
 def compute_candlestick_features(
     records: Sequence[MarketOHLCV],
-) -> List[CandlestickFeatures]:
+) -> list[CandlestickFeatures]:
     """Compute candlestick features across canonical MarketOHLCV records with multi-symbol isolation.
 
     Guarantees:
@@ -413,11 +414,11 @@ def compute_candlestick_features(
     if not records:
         return []
 
-    grouped: Dict[str, List[MarketOHLCV]] = defaultdict(list)
+    grouped: dict[str, list[MarketOHLCV]] = defaultdict(list)
     for rec in records:
         grouped[rec.symbol].append(rec)
 
-    all_features: List[CandlestickFeatures] = []
+    all_features: list[CandlestickFeatures] = []
     for sym, sym_records in sorted(grouped.items(), key=lambda x: x[0]):
         sorted_bars = sorted(sym_records, key=lambda b: b.timestamp)
         sym_features = calculate_candlestick_features(sorted_bars)

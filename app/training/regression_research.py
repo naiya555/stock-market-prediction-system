@@ -5,8 +5,9 @@ It uses native XGBoost and LightGBM APIs, chronological folds, and training-only
 baseline estimates. It does not write model artifacts or database records.
 """
 
+from collections.abc import Iterable, Sequence
 from dataclasses import asdict, dataclass
-from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -32,7 +33,7 @@ class RegressionMetrics:
     directional_accuracy: float
     samples: int
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         return asdict(self)
 
 
@@ -45,14 +46,14 @@ class RegressionFold:
     validation_end: str
     train_rows: int
     validation_rows: int
-    metrics: Dict[str, RegressionMetrics]
-    feature_importance: Dict[str, float]
+    metrics: dict[str, RegressionMetrics]
+    feature_importance: dict[str, float]
     residual_mean: float
     residual_std: float
     residual_max_abs: float
     regime: str
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         result = asdict(self)
         result["metrics"] = {name: metric.to_dict() for name, metric in self.metrics.items()}
         return result
@@ -67,7 +68,7 @@ def _metrics(actual: np.ndarray, predicted: np.ndarray, reference: np.ndarray) -
         rmse=float(np.sqrt(np.mean(errors**2))),
         mape=float(np.mean(np.abs(errors / actual)) * 100.0),
         directional_accuracy=float(np.mean(actual_direction == predicted_direction)),
-        samples=int(len(actual)),
+        samples=len(actual),
     )
 
 
@@ -90,7 +91,7 @@ def _normalized_features(df: pd.DataFrame, feature_names: Sequence[str]) -> pd.D
     return result
 
 
-def _fold_ranges(n_rows: int, n_splits: int, min_train_ratio: float, embargo: int) -> Iterable[Tuple[int, int, int]]:
+def _fold_ranges(n_rows: int, n_splits: int, min_train_ratio: float, embargo: int) -> Iterable[tuple[int, int, int]]:
     initial_train = max(20, int(n_rows * min_train_ratio))
     available = n_rows - initial_train - embargo
     if available < n_splits:
@@ -153,7 +154,7 @@ def evaluate_regression_research(
     n_splits: int = 5,
     min_train_ratio: float = 0.4,
     embargo_sessions: int = 1,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     """Evaluate return regressors and fold-local baselines without side effects."""
     required = list(dataset.feature_names) + ["current_close", "next_close", "target_return", "timestamp"]
     frame = dataset.df.dropna(subset=required).copy().reset_index(drop=True)
@@ -164,7 +165,7 @@ def evaluate_regression_research(
         raise ValueError("Normalized research features contain non-finite values.")
     target = frame["target_return"].astype(float)
     models = {"xgboost": _fit_xgboost, "lightgbm": _fit_lightgbm}
-    folds: Dict[str, List[RegressionFold]] = {name: [] for name in models}
+    folds: dict[str, list[RegressionFold]] = {name: [] for name in models}
 
     for fold_number, (train_end, val_start, val_end) in enumerate(
         _fold_ranges(len(frame), n_splits, min_train_ratio, embargo_sessions), start=1
@@ -225,7 +226,7 @@ def evaluate_regression_research(
                 )
             )
 
-    summary: Dict[str, Any] = {}
+    summary: dict[str, Any] = {}
     for model_name, model_folds in folds.items():
         metric_names = ["previous_close", "moving_average", "historical_return", model_name]
         summary[model_name] = {

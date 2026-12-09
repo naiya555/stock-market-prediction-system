@@ -4,11 +4,11 @@ Defines typed data structures for actual market outcomes, verification statuses,
 per-prediction verification records, and aggregate evaluation metrics.
 """
 
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
-from enum import Enum
 import math
-from typing import Any, Dict, List, Optional
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from enum import Enum
+from typing import Any
 
 
 class VerificationStatus(str, Enum):
@@ -46,9 +46,9 @@ class ActualOutcome:
     actual_label: int
     actual_return: float
     actual_close: float
-    reference_close: Optional[float] = None
+    reference_close: float | None = None
     source: str = "yfinance"
-    recorded_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
+    recorded_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
 
     def __post_init__(self) -> None:
         """Validate actual outcome fields."""
@@ -69,7 +69,7 @@ class ActualOutcome:
         if self.reference_close is not None and not (math.isfinite(self.reference_close) and self.reference_close > 0.0):
             raise ValueError("reference_close must be a positive finite float if provided.")
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert actual outcome to a serializable dictionary."""
         return asdict(self)
 
@@ -97,18 +97,18 @@ class VerificationRecord:
     prediction_id: str
     symbol: str
     status: VerificationStatus
-    predicted_direction: Optional[str]
-    predicted_label: Optional[int]
-    actual_direction: Optional[str] = None
-    actual_label: Optional[int] = None
-    target_date: Optional[str] = None
-    actual_return: Optional[float] = None
-    actual_close: Optional[float] = None
-    reference_close: Optional[float] = None
-    is_correct: Optional[bool] = None
-    message: Optional[str] = None
+    predicted_direction: str | None
+    predicted_label: int | None
+    actual_direction: str | None = None
+    actual_label: int | None = None
+    target_date: str | None = None
+    actual_return: float | None = None
+    actual_close: float | None = None
+    reference_close: float | None = None
+    is_correct: bool | None = None
+    message: str | None = None
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert verification record to dictionary."""
         data = asdict(self)
         data["status"] = self.status.value
@@ -156,7 +156,7 @@ class EvaluationMetrics:
     unverifiable_predictions: int
     correct_predictions: int
     incorrect_predictions: int
-    directional_accuracy: Optional[float]
+    directional_accuracy: float | None
     up_predictions: int
     down_predictions: int
     actual_up_count: int
@@ -165,21 +165,21 @@ class EvaluationMetrics:
     false_positives: int
     true_negatives: int
     false_negatives: int
-    precision_up: Optional[float]
-    recall_up: Optional[float]
-    f1_up: Optional[float]
-    precision_down: Optional[float]
-    recall_down: Optional[float]
-    f1_down: Optional[float]
-    by_model: Dict[str, Any]
-    by_symbol: Dict[str, Any]
+    precision_up: float | None
+    recall_up: float | None
+    f1_up: float | None
+    precision_down: float | None
+    recall_down: float | None
+    f1_down: float | None
+    by_model: dict[str, Any]
+    by_symbol: dict[str, Any]
     disclaimer: str = (
         "Directional accuracy evaluates binary next-session close-to-close direction (UP vs DOWN) "
         "calculated strictly over completed, verified sessions. Direction classifiers do not predict "
         "target price levels or return magnitudes. Model probabilities are uncalibrated raw scores."
     )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert evaluation metrics to dictionary."""
         return asdict(self)
 

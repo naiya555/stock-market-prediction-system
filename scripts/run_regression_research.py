@@ -2,7 +2,7 @@
 
 import json
 import sys
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -14,7 +14,6 @@ from app.market.providers.nifty_indices_provider import NiftyIndicesProvider
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.training.feature_matrix import INDEX_FEATURE_COLUMNS, assemble_feature_matrix
 from app.training.regression_research import evaluate_regression_research
-
 
 OUTPUT = ROOT / "research" / "regression_phase2"
 SYMBOLS = ["BHARTIARTL", "TCS", "NIFTY_50", "NIFTY_TELECOMMUNICATIONS"]
@@ -96,7 +95,7 @@ def _report(results: list[dict]) -> str:
 
 def main() -> None:
     OUTPUT.mkdir(parents=True, exist_ok=True)
-    end = datetime.now(timezone.utc)
+    end = datetime.now(UTC)
     results = []
     for symbol in SYMBOLS:
         provider = NiftyIndicesProvider() if is_index(symbol) else YFinanceProvider()
@@ -113,7 +112,7 @@ def main() -> None:
         results.append(evaluate_regression_research(dataset))
 
     payload = {
-        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "generated_at": datetime.now(UTC).isoformat(),
         "research_scope": "isolated_phase_2_return_regression",
         "results": results,
     }

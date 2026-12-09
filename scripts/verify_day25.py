@@ -20,11 +20,10 @@ Demonstrates:
 7. Clean artifact cleanup in try...finally block.
 """
 
-from datetime import datetime, timezone
-import json
-from pathlib import Path
 import sqlite3
 import sys
+from datetime import UTC, datetime
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -38,16 +37,13 @@ project_root = Path(__file__).resolve().parent.parent
 if str(project_root) not in sys.path:
     sys.path.insert(0, str(project_root))
 
-from app.database.connection import create_connection
 from app.database.repository import PredictionRepository
-from app.database.schema import initialize_database
 from app.history.contract import ActualOutcome, VerificationStatus
 from app.history.evaluator import PredictionEvaluator
 from app.history.verifier import OutcomeVerifier
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.prediction.contract import (
     PredictionDataQuality,
-    PredictionRequest,
     PredictionResult,
     PredictionStatus,
 )
@@ -89,7 +85,7 @@ def verify_day25() -> int:
         # Step 2: Fetch real market data for BHARTIARTL.NS
         print(f"\n[Step 2] Fetching real daily market bars for {symbol}.NS...")
         from datetime import timedelta
-        end_date = datetime.now(timezone.utc)
+        end_date = datetime.now(UTC)
         start_date = end_date - timedelta(days=90)
         bars = provider.fetch_historical_ohlcv(symbol=symbol, start_date=start_date, end_date=end_date)
         print(f"  Fetched {len(bars)} real daily bars from {bars[0].timestamp.isoformat()[:10]} to {bars[-1].timestamp.isoformat()[:10]}")
@@ -123,7 +119,7 @@ def verify_day25() -> int:
         print(f"\n[Step 4] Creating historical prediction for session {hist_ts[:10]} (Close: {hist_ref_close:.2f})...")
         hist_pred = PredictionResult(
             symbol=symbol,
-            prediction_timestamp=datetime.now(timezone.utc).isoformat(),
+            prediction_timestamp=datetime.now(UTC).isoformat(),
             latest_input_timestamp=hist_ts,
             status=PredictionStatus.SUCCESS,
             predicted_direction="UP",
@@ -183,7 +179,7 @@ def verify_day25() -> int:
         print(f"\n[Step 5] Creating prediction for latest market session {latest_ts[:10]} (Close: {latest_bar.close:.2f})...")
         latest_pred = PredictionResult(
             symbol=symbol,
-            prediction_timestamp=datetime.now(timezone.utc).isoformat(),
+            prediction_timestamp=datetime.now(UTC).isoformat(),
             latest_input_timestamp=latest_ts,
             status=PredictionStatus.SUCCESS,
             predicted_direction="DOWN",

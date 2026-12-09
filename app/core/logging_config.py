@@ -6,7 +6,7 @@ for all system components without heavy external observability frameworks.
 
 import logging
 import sys
-from typing import Any, Optional
+from typing import Any
 
 # Standard structured log format
 LOG_FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
@@ -49,7 +49,7 @@ class SafeLogFormatter(logging.Formatter):
         return formatted.replace("\r", "\\r").replace("\n", "\\n")
 
 
-def setup_logging(log_level: Optional[str] = None) -> None:
+def setup_logging(log_level: str | None = None) -> None:
     """Initialize the root application logging configuration.
 
     Args:

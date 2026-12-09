@@ -10,11 +10,12 @@ CRITICAL NON-PREDICTIVE DISCLAIMER:
     must never be conflated with market prediction confidence or trading signals.
 """
 
-from abc import ABC, abstractmethod
-from dataclasses import asdict, dataclass
-from datetime import datetime, timezone
 import math
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from abc import ABC, abstractmethod
+from collections.abc import Sequence
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from typing import Any
 from zoneinfo import ZoneInfo
 
 from app.core.logging_config import get_logger
@@ -38,14 +39,14 @@ class ArticleSentimentResult:
 
     article_id: str
     headline: str
-    sentiment_label: Optional[str]
-    sentiment_score: Optional[float]
-    probabilities: Optional[Dict[str, float]]
+    sentiment_label: str | None
+    sentiment_score: float | None
+    probabilities: dict[str, float] | None
     model_name: str
-    model_version: Optional[str]
+    model_version: str | None
     scored_at: datetime
     status: str = "SUCCESS"  # SUCCESS, ERROR, UNSCORED
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
     def __post_init__(self) -> None:
         if not self.article_id or not self.article_id.strip():
@@ -79,7 +80,7 @@ class ArticleSentimentResult:
                 raise ValidationError(f"probabilities missing required classes: {missing_classes}")
 
             prob_sum = 0.0
-            norm_probs: Dict[str, float] = {}
+            norm_probs: dict[str, float] = {}
             for cls_name in VALID_SENTIMENT_CLASSES:
                 p_val = self.probabilities[cls_name]
                 if not isinstance(p_val, (int, float)) or math.isnan(p_val) or math.isinf(p_val):
@@ -102,7 +103,7 @@ class ArticleSentimentResult:
                     f"sentiment_score ({self.sentiment_score}) must match winning class probability ({expected_score})"
                 )
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert sentiment result to flat dictionary."""
         return {
             "article_id": self.article_id,
@@ -166,24 +167,21 @@ class BaseSentimentBackend(ABC):
     @abstractmethod
     def model_name(self) -> str:
         """Return the model identifier."""
-        pass
 
     @property
     @abstractmethod
-    def model_version(self) -> Optional[str]:
+    def model_version(self) -> str | None:
         """Return model revision or version string."""
-        pass
 
     @abstractmethod
-    def predict(self, text: str) -> Dict[str, float]:
+    def predict(self, text: str) -> dict[str, float]:
         """Compute class probabilities for a single text input.
 
         Returns:
             Dictionary mapping 'positive', 'neutral', 'negative' to probabilities in [0, 1].
         """
-        pass
 
-    def predict_batch(self, texts: Sequence[str]) -> List[Dict[str, float]]:
+    def predict_batch(self, texts: Sequence[str]) -> list[dict[str, float]]:
         """Compute class probabilities across a batch of texts.
 
         Default implementation loops over predict; optimized backends may batch tensor operations.
@@ -200,10 +198,10 @@ class MockSentimentBackend(BaseSentimentBackend):
 
     def __init__(
         self,
-        default_probs: Optional[Dict[str, float]] = None,
+        default_probs: dict[str, float] | None = None,
         model_name: str = "mock-finbert",
         model_version: str = "1.0.0",
-        simulate_error: Optional[Exception] = None,
+        simulate_error: Exception | None = None,
     ) -> None:
         self._default_probs = default_probs or {"positive": 0.1, "neutral": 0.8, "negative": 0.1}
         self._model_name = model_name
@@ -215,10 +213,10 @@ class MockSentimentBackend(BaseSentimentBackend):
         return self._model_name
 
     @property
-    def model_version(self) -> Optional[str]:
+    def model_version(self) -> str | None:
         return self._model_version
 
-    def predict(self, text: str) -> Dict[str, float]:
+    def predict(self, text: str) -> dict[str, float]:
         if self._simulate_error:
             raise self._simulate_error
 
@@ -231,7 +229,7 @@ class MockSentimentBackend(BaseSentimentBackend):
 
         return dict(self._default_probs)
 
-    def predict_batch(self, texts: Sequence[str]) -> List[Dict[str, float]]:
+    def predict_batch(self, texts: Sequence[str]) -> list[dict[str, float]]:
         return [self.predict(t) for t in texts]
 
 
@@ -248,9 +246,9 @@ class FinBERTBackend(BaseSentimentBackend):
     def __init__(
         self,
         model_identifier: str = DEFAULT_FINBERT_MODEL,
-        revision: Optional[str] = None,
-        device: Optional[str] = None,
-        cache_dir: Optional[str] = None,
+        revision: str | None = None,
+        device: str | None = None,
+        cache_dir: str | None = None,
     ) -> None:
         self._model_identifier = model_identifier
         self._revision = revision
@@ -259,7 +257,7 @@ class FinBERTBackend(BaseSentimentBackend):
 
         self._tokenizer = None
         self._model = None
-        self._label_map: Optional[Dict[int, str]] = None
+        self._label_map: dict[int, str] | None = None
         self._is_loaded = False
 
     @property
@@ -267,7 +265,7 @@ class FinBERTBackend(BaseSentimentBackend):
         return self._model_identifier
 
     @property
-    def model_version(self) -> Optional[str]:
+    def model_version(self) -> str | None:
         return self._revision or "main"
 
     def _load_model(self) -> None:
@@ -332,11 +330,11 @@ class FinBERTBackend(BaseSentimentBackend):
             self._label_map,
         )
 
-    def predict(self, text: str) -> Dict[str, float]:
+    def predict(self, text: str) -> dict[str, float]:
         """Compute FinBERT class probabilities for text."""
         return self.predict_batch([text])[0]
 
-    def predict_batch(self, texts: Sequence[str]) -> List[Dict[str, float]]:
+    def predict_batch(self, texts: Sequence[str]) -> list[dict[str, float]]:
         """Compute FinBERT class probabilities across multiple texts."""
         if not texts:
             return []
@@ -359,9 +357,9 @@ class FinBERTBackend(BaseSentimentBackend):
             logits = outputs.logits
             probs = torch.softmax(logits, dim=-1).cpu().numpy()
 
-        results: List[Dict[str, float]] = []
+        results: list[dict[str, float]] = []
         for row in probs:
-            prob_dict: Dict[str, float] = {}
+            prob_dict: dict[str, float] = {}
             for idx, prob_val in enumerate(row):
                 label_name = self._label_map.get(idx, f"class_{idx}")
                 prob_dict[label_name] = float(prob_val)
@@ -381,7 +379,7 @@ class FinBERTSentimentScorer:
 
     def __init__(
         self,
-        backend: Optional[BaseSentimentBackend] = None,
+        backend: BaseSentimentBackend | None = None,
         model_identifier: str = DEFAULT_FINBERT_MODEL,
         include_summary: bool = False,
     ) -> None:
@@ -400,7 +398,7 @@ class FinBERTSentimentScorer:
         return self._backend.model_name
 
     @property
-    def model_version(self) -> Optional[str]:
+    def model_version(self) -> str | None:
         return self._backend.model_version
 
     def score_article(self, article: NewsArticle) -> ArticleSentimentResult:
@@ -411,7 +409,7 @@ class FinBERTSentimentScorer:
         - Preserves article_id, headline, and provenance tracking.
         - Records scoring timestamp distinctly from publication and ingestion times.
         """
-        scored_at = datetime.now(timezone.utc).astimezone(IST)
+        scored_at = datetime.now(UTC).astimezone(IST)
 
         try:
             text = prepare_article_text(article, include_summary=self._include_summary)
@@ -464,7 +462,7 @@ class FinBERTSentimentScorer:
             error_message=None,
         )
 
-    def score_articles(self, articles: Sequence[NewsArticle]) -> List[ArticleSentimentResult]:
+    def score_articles(self, articles: Sequence[NewsArticle]) -> list[ArticleSentimentResult]:
         """Score sentiment across an ordered sequence of NewsArticle records.
 
         Preserves 1:1 input ordering.
@@ -472,7 +470,7 @@ class FinBERTSentimentScorer:
         if not articles:
             return []
 
-        results: List[ArticleSentimentResult] = []
+        results: list[ArticleSentimentResult] = []
         for art in articles:
             results.append(self.score_article(art))
         return results

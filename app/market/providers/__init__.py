@@ -13,7 +13,7 @@ from app.market.providers.yfinance_provider import (
 __all__ = [
     "BaseMarketDataProvider",
     "NiftyIndicesProvider",
-    "YFinanceProvider",
     "YFinanceIntradayProvider",
+    "YFinanceProvider",
 ]
 

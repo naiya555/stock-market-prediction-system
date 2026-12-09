@@ -4,19 +4,34 @@ Validates deterministic contracts, imports, abstract interface enforcement,
 canonical schema identity, and provenance tracking without external API calls.
 """
 
-from datetime import datetime, timezone
-from typing import List
+from datetime import UTC, datetime
+
 import pytest
 
-from app.core.schemas import DataSourceMetadata, MarketOHLCV, MarketQuote, ValidationError
+from app.core.schemas import (
+    DataSourceMetadata,
+    MarketOHLCV,
+    MarketQuote,
+    ValidationError,
+)
 from app.market import (
     BaseMarketDataProvider,
+)
+from app.market import (
     DataSourceMetadata as MarketDataSourceMetadata,
+)
+from app.market import (
     MarketOHLCV as MarketModuleOHLCV,
+)
+from app.market import (
     MarketQuote as MarketModuleQuote,
 )
-from app.market.providers import BaseMarketDataProvider as ProvidersBaseMarketDataProvider
-from app.market.providers.base import BaseMarketDataProvider as DirectBaseMarketDataProvider
+from app.market.providers import (
+    BaseMarketDataProvider as ProvidersBaseMarketDataProvider,
+)
+from app.market.providers.base import (
+    BaseMarketDataProvider as DirectBaseMarketDataProvider,
+)
 
 
 def test_market_package_imports() -> None:
@@ -57,7 +72,7 @@ def test_incomplete_provider_subclass_rejected() -> None:
             start_date: datetime,
             end_date: datetime,
             interval: str = "1d",
-        ) -> List[MarketOHLCV]:
+        ) -> list[MarketOHLCV]:
             return []
 
     with pytest.raises(TypeError):
@@ -78,7 +93,7 @@ def test_conforming_provider_contract_implementation() -> None:
             start_date: datetime,
             end_date: datetime,
             interval: str = "1d",
-        ) -> List[MarketOHLCV]:
+        ) -> list[MarketOHLCV]:
             # Returns a single canonical bar for contract verification
             return [
                 MarketOHLCV(
@@ -96,8 +111,8 @@ def test_conforming_provider_contract_implementation() -> None:
     provider = SyntheticTestProvider()
     assert provider.name == "synthetic_test_provider"
 
-    dt_start = datetime(2026, 1, 1, 9, 15, tzinfo=timezone.utc)
-    dt_end = datetime(2026, 1, 1, 15, 30, tzinfo=timezone.utc)
+    dt_start = datetime(2026, 1, 1, 9, 15, tzinfo=UTC)
+    dt_end = datetime(2026, 1, 1, 15, 30, tzinfo=UTC)
 
     records = provider.fetch_historical_ohlcv(
         symbol="BHARTIARTL",
@@ -133,7 +148,7 @@ def test_provider_contract_enforces_domain_validation_on_bad_data() -> None:
             start_date: datetime,
             end_date: datetime,
             interval: str = "1d",
-        ) -> List[MarketOHLCV]:
+        ) -> list[MarketOHLCV]:
             # Violates physical bounds (high < max(open, close))
             return [
                 MarketOHLCV(
@@ -149,7 +164,7 @@ def test_provider_contract_enforces_domain_validation_on_bad_data() -> None:
             ]
 
     provider = FaultyProvider()
-    dt = datetime(2026, 1, 1, 9, 15, tzinfo=timezone.utc)
+    dt = datetime(2026, 1, 1, 9, 15, tzinfo=UTC)
 
     with pytest.raises(ValidationError) as excinfo:
         provider.fetch_historical_ohlcv("BHARTIARTL", dt, dt)

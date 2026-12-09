@@ -6,8 +6,9 @@ used. Nothing here is imported by the production prediction service.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import asdict, dataclass
-from typing import Any, Callable, Dict, Iterable, Mapping, Optional, Sequence
+from typing import Any
 
 import numpy as np
 import pandas as pd
@@ -61,7 +62,7 @@ def _fold_ranges(n_rows: int, n_splits: int, min_train_ratio: float, embargo: in
 def build_phase3_features(
     frame: pd.DataFrame,
     feature_names: Sequence[str],
-    context: Optional[pd.DataFrame] = None,
+    context: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """Build prediction-time-only relative features from an aligned frame."""
     result = pd.DataFrame(index=frame.index)
@@ -135,7 +136,7 @@ def _fit_booster(
     X_train: pd.DataFrame,
     y_train: pd.Series,
     X_test: pd.DataFrame,
-) -> tuple[np.ndarray, Dict[str, float]]:
+) -> tuple[np.ndarray, dict[str, float]]:
     if name == "xgboost":
         if xgb is None:
             raise ImportError("xgboost is unavailable")
@@ -175,18 +176,18 @@ def _fit_booster(
 
 def evaluate_phase3(
     dataset: FeatureMatrixDataset,
-    context: Optional[pd.DataFrame] = None,
+    context: pd.DataFrame | None = None,
     n_splits: int = 5,
     min_train_ratio: float = 0.4,
     embargo_sessions: int = 1,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     required = list(dataset.feature_names) + ["timestamp", "current_close", "next_close", "target_return"]
     frame = dataset.df.dropna(subset=required).copy().reset_index(drop=True)
     features = build_phase3_features(frame, dataset.feature_names, context)
     combined = frame.join(features.add_prefix("f_"))
     feature_columns = [column for column in combined.columns if column.startswith("f_")]
     clean = combined.dropna(subset=feature_columns).reset_index(drop=True)
-    results: Dict[str, list[dict[str, Any]]] = {
+    results: dict[str, list[dict[str, Any]]] = {
         "previous_close": [], "sma_10": [], "historical_return": [],
         "ridge": [], "linear": [], "xgboost": [], "lightgbm": [],
         "exponential_smoothing": [], "volatility_adjusted": [],
@@ -254,8 +255,8 @@ def evaluate_phase3(
             residual = baselines[name] - actual
             shared["residual_mean"][name] = float(np.mean(residual))
             shared["residual_std"][name] = float(np.std(residual))
-        for name in results:
-            results[name].append(shared.copy())
+        for fold_records in results.values():
+            fold_records.append(shared.copy())
 
     return {
         "symbol": dataset.symbol,

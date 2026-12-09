@@ -4,11 +4,11 @@ Defines typed, validated data contracts for health checks, prediction requests,
 historical prediction queries, feedback handling, and macroeconomic/regulatory events.
 """
 
-from datetime import datetime
 import re
-from typing import Any, Dict, List, Optional
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from datetime import datetime
+from typing import Any
 
+from pydantic import BaseModel, Field, field_validator
 
 # ---------------------------------------------------------------------------
 # Error Schemas
@@ -20,7 +20,7 @@ class ErrorDetail(BaseModel):
 
     code: str = Field(..., description="Machine-readable error code")
     message: str = Field(..., description="Human-readable error description")
-    details: Optional[Any] = Field(None, description="Optional diagnostic details")
+    details: Any | None = Field(None, description="Optional diagnostic details")
 
 
 class ErrorResponse(BaseModel):
@@ -38,7 +38,7 @@ class DependencyStatus(BaseModel):
     """Status diagnostic for an individual system dependency."""
 
     status: str = Field(..., description="Dependency status: 'ok', 'degraded', or 'unreachable'")
-    details: Optional[str] = Field(None, description="Optional diagnostic context without sensitive data")
+    details: str | None = Field(None, description="Optional diagnostic context without sensitive data")
 
 
 class HealthResponse(BaseModel):
@@ -48,7 +48,7 @@ class HealthResponse(BaseModel):
     app_name: str = Field(..., description="Application name")
     environment: str = Field(..., description="Active runtime environment")
     timestamp: str = Field(..., description="ISO 8601 UTC timestamp of health evaluation")
-    dependencies: Dict[str, DependencyStatus] = Field(
+    dependencies: dict[str, DependencyStatus] = Field(
         default_factory=dict,
         description="Individual dependency health states",
     )
@@ -67,16 +67,16 @@ class InstrumentItemResponse(BaseModel):
     instrument_type: str = Field(..., description="'EQUITY' or 'INDEX'")
     exchange: str = Field(default="NSE", description="Exchange code")
     status: str = Field(..., description="'SUPPORTED' or 'BLOCKED'")
-    capability_status: Optional[str] = Field(default=None, description="Detailed capability status")
-    actionable_prerequisite: Optional[str] = Field(default=None, description="Prerequisite required to enable this instrument")
-    compatible_models: List[str] = Field(default_factory=list, description="List of compatible model names")
+    capability_status: str | None = Field(default=None, description="Detailed capability status")
+    actionable_prerequisite: str | None = Field(default=None, description="Prerequisite required to enable this instrument")
+    compatible_models: list[str] = Field(default_factory=list, description="List of compatible model names")
     reason: str = Field(..., description="Availability status rationale or blocking constraint")
 
 
 class InstrumentCatalogResponse(BaseModel):
     """Collection of registered instruments and their model availability status."""
 
-    instruments: List[InstrumentItemResponse]
+    instruments: list[InstrumentItemResponse]
     supported_count: int
     blocked_count: int
 
@@ -96,12 +96,12 @@ class PredictRequest(BaseModel):
         description="NSE/BSE stock or index ticker symbol (e.g. 'BHARTIARTL' or 'NIFTY_TELECOMMUNICATIONS')",
         examples=["BHARTIARTL"],
     )
-    model_name: Optional[str] = Field(
+    model_name: str | None = Field(
         default="auto",
         pattern=r"^(auto|xgboost|lightgbm|ensemble)$",
         description="Model architecture: 'auto' (automatic routing), 'xgboost', 'lightgbm', or 'ensemble'",
     )
-    as_of_date: Optional[datetime] = Field(
+    as_of_date: datetime | None = Field(
         default=None,
         description="Point-in-time reference cutoff datetime. Defaults to current UTC time.",
     )
@@ -125,13 +125,13 @@ class PredictRequest(BaseModel):
         default=True,
         description="Whether to record the prediction immutably in SQLite database",
     )
-    ml_weight: Optional[float] = Field(
+    ml_weight: float | None = Field(
         default=None,
         ge=0.0,
         le=1.0,
         description="Custom quantitative ML weight for ensemble synthesis (default 0.70)",
     )
-    llm_weight: Optional[float] = Field(
+    llm_weight: float | None = Field(
         default=None,
         ge=0.0,
         le=1.0,
@@ -164,10 +164,10 @@ class DataQualityResponse(BaseModel):
     cleaned_bars: int
     warmup_bars_required: int
     warmup_complete: bool
-    latest_bar_timestamp: Optional[str] = None
+    latest_bar_timestamp: str | None = None
     missing_feature_count: int
     is_stale: bool
-    stale_days: Optional[int] = None
+    stale_days: int | None = None
 
 
 # Alias for compatibility
@@ -187,25 +187,25 @@ class QuoteContextResponse(BaseModel):
     """Observed market quote context distinguishing observed prices from forecasts."""
 
     symbol: str
-    last_price: Optional[float] = None
-    price_timestamp: Optional[str] = None
-    retrieved_at: Optional[str] = None
+    last_price: float | None = None
+    price_timestamp: str | None = None
+    retrieved_at: str | None = None
     source: str = "none"
     session_state: str = "UNKNOWN"
     freshness_status: str = "UNAVAILABLE"
     is_delayed: bool = True
     delay_minutes: int = 15
     price_type: str = "LAST_TRADED_PRICE"
-    open_price: Optional[float] = None
-    previous_close: Optional[float] = None
-    change: Optional[float] = None
-    change_percent: Optional[float] = None
+    open_price: float | None = None
+    previous_close: float | None = None
+    change: float | None = None
+    change_percent: float | None = None
     note: str = (
         "Last traded price reflects observed exchange/provider market data and is NOT a predicted "
         "opening or closing price. The directional model forecasts return direction (UP/DOWN), "
         "not explicit price targets. Quotes from Yahoo Finance are delayed by ~15 minutes."
     )
-    error_message: Optional[str] = None
+    error_message: str | None = None
 
 
 class LLMExplanationResponse(BaseModel):
@@ -213,66 +213,66 @@ class LLMExplanationResponse(BaseModel):
 
     status: str
     summary: str
-    supporting_evidence: List[str] = Field(default_factory=list)
-    limitations: List[str] = Field(default_factory=list)
+    supporting_evidence: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
     model: str
     generated_at: str
-    direction: Optional[str] = None
-    confidence: Optional[str] = None
-    disclaimer: Optional[str] = None
+    direction: str | None = None
+    confidence: str | None = None
+    disclaimer: str | None = None
 
 
 class EnsembleDetailsResponse(BaseModel):
     """Detailed multi-agent ensemble synthesis breakdown."""
 
     agreement_status: str
-    combined_probability_up: Optional[float] = None
-    combined_probability_down: Optional[float] = None
-    weights_used: Dict[str, float]
-    requested_weights: Optional[Dict[str, float]] = None
-    fallback_reason: Optional[str] = None
-    integrated_positive_factors: List[str]
-    integrated_negative_factors: List[str]
-    downside_risks: List[str]
-    source_references: List[str]
-    target_range: Optional[TargetRangeResponse] = None
-    llm_direction: Optional[str] = None
-    llm_reasoning_summary: Optional[str] = None
-    llm_confidence: Optional[str] = None
-    explanation: Optional[LLMExplanationResponse] = None
+    combined_probability_up: float | None = None
+    combined_probability_down: float | None = None
+    weights_used: dict[str, float]
+    requested_weights: dict[str, float] | None = None
+    fallback_reason: str | None = None
+    integrated_positive_factors: list[str]
+    integrated_negative_factors: list[str]
+    downside_risks: list[str]
+    source_references: list[str]
+    target_range: TargetRangeResponse | None = None
+    llm_direction: str | None = None
+    llm_reasoning_summary: str | None = None
+    llm_confidence: str | None = None
+    explanation: LLMExplanationResponse | None = None
 
 
 class PredictionResponse(BaseModel):
     """Structured directional prediction inference response."""
 
-    prediction_id: Optional[str] = Field(
+    prediction_id: str | None = Field(
         None,
         description="Unique UUID identifier if persisted to database",
     )
     symbol: str
     prediction_timestamp: str
-    latest_input_timestamp: Optional[str] = None
+    latest_input_timestamp: str | None = None
     status: str
-    predicted_direction: Optional[str] = None
-    predicted_label: Optional[int] = None
-    probability_up: Optional[float] = None
-    probability_down: Optional[float] = None
+    predicted_direction: str | None = None
+    predicted_label: int | None = None
+    probability_up: float | None = None
+    probability_down: float | None = None
     model_name: str
     model_version: str
     is_probability_calibrated: bool = False
     probability_calibration: str = "uncalibrated"
-    data_quality: Optional[DataQualityResponse] = None
-    ensemble: Optional[EnsembleDetailsResponse] = None
-    explanation: Optional[LLMExplanationResponse] = None
-    reason: Optional[str] = Field(
+    data_quality: DataQualityResponse | None = None
+    ensemble: EnsembleDetailsResponse | None = None
+    explanation: LLMExplanationResponse | None = None
+    reason: str | None = Field(
         None,
         description="One or two concise sentences grounded in actual model features, recent price behaviour and verified events.",
     )
-    quote_context: Optional[QuoteContextResponse] = None
-    capability_status: Optional[str] = None
-    actionable_prerequisite: Optional[str] = None
-    routing_metadata: Optional[Dict[str, Any]] = None
-    error_message: Optional[str] = None
+    quote_context: QuoteContextResponse | None = None
+    capability_status: str | None = None
+    actionable_prerequisite: str | None = None
+    routing_metadata: dict[str, Any] | None = None
+    error_message: str | None = None
     disclaimer: str
 
 
@@ -289,7 +289,7 @@ class ActualOutcomeResponse(BaseModel):
     actual_label: int
     actual_return: float
     actual_close: float
-    reference_close: Optional[float] = None
+    reference_close: float | None = None
     source: str
     recorded_at: str
 
@@ -302,24 +302,24 @@ class HistoryItemResponse(BaseModel):
     model_name: str
     model_version: str
     prediction_timestamp: str
-    latest_input_timestamp: Optional[str] = None
+    latest_input_timestamp: str | None = None
     status: str
-    predicted_direction: Optional[str] = None
-    predicted_label: Optional[int] = None
-    probability_up: Optional[float] = None
-    probability_down: Optional[float] = None
+    predicted_direction: str | None = None
+    predicted_label: int | None = None
+    probability_up: float | None = None
+    probability_down: float | None = None
     is_probability_calibrated: bool = False
     probability_calibration: str = "uncalibrated"
     created_at: str
-    actual: Optional[ActualOutcomeResponse] = None
-    raw_result: Optional[Dict[str, Any]] = None
-    why_prediction: Optional[Dict[str, Any]] = None
+    actual: ActualOutcomeResponse | None = None
+    raw_result: dict[str, Any] | None = None
+    why_prediction: dict[str, Any] | None = None
 
 
 class HistoryResponse(BaseModel):
     """Paginated collection of historical predictions."""
 
-    items: List[HistoryItemResponse]
+    items: list[HistoryItemResponse]
     total: int = Field(..., description="Total count matching filters")
     limit: int = Field(..., description="Pagination limit applied")
     offset: int = Field(..., description="Pagination offset applied")
@@ -339,8 +339,8 @@ class FeedbackRequest(BaseModel):
         min_length=1,
         description="Feedback category (e.g. 'accuracy_comment', 'flag', 'general')",
     )
-    comments: Optional[str] = Field(None, max_length=2000, description="Optional user comments")
-    rating: Optional[int] = Field(None, ge=1, le=5, description="Optional 1-5 rating")
+    comments: str | None = Field(None, max_length=2000, description="Optional user comments")
+    rating: int | None = Field(None, ge=1, le=5, description="Optional 1-5 rating")
 
     @field_validator("prediction_id", "feedback_type")
     @classmethod
@@ -376,14 +376,14 @@ class EventItemResponse(BaseModel):
     category: str
     event_type: str
     source_org: str
-    published_at: Optional[str] = None
-    announced_at: Optional[str] = None
-    effective_at: Optional[str] = None
+    published_at: str | None = None
+    announced_at: str | None = None
+    effective_at: str | None = None
     ingested_at: str
-    url: Optional[str] = None
-    affected_sectors: List[str]
-    affected_symbols: List[str]
-    summary: Optional[str] = None
+    url: str | None = None
+    affected_sectors: list[str]
+    affected_symbols: list[str]
+    summary: str | None = None
     provider: str
     is_verified: bool
 
@@ -391,9 +391,9 @@ class EventItemResponse(BaseModel):
 class EventsResponse(BaseModel):
     """Response containing ingested macroeconomic and regulatory events."""
 
-    events: List[EventItemResponse]
+    events: list[EventItemResponse]
     count: int
-    providers_queried: List[str]
+    providers_queried: list[str]
 
 
 # ---------------------------------------------------------------------------
@@ -410,14 +410,14 @@ class ModelPerformanceResponse(BaseModel):
     pending_sessions: int
     correct_predictions: int
     incorrect_predictions: int
-    directional_accuracy: Optional[float] = None
-    precision_up: Optional[float] = None
-    recall_up: Optional[float] = None
-    f1_up: Optional[float] = None
-    precision_down: Optional[float] = None
-    recall_down: Optional[float] = None
-    f1_down: Optional[float] = None
-    brier_score: Optional[float] = None
+    directional_accuracy: float | None = None
+    precision_up: float | None = None
+    recall_up: float | None = None
+    f1_up: float | None = None
+    precision_down: float | None = None
+    recall_down: float | None = None
+    f1_down: float | None = None
+    brier_score: float | None = None
 
 
 class PairwiseComparisonResponse(BaseModel):
@@ -427,28 +427,28 @@ class PairwiseComparisonResponse(BaseModel):
     model_b: str
     matched_sessions: int
     agreement_count: int
-    agreement_rate: Optional[float] = None
-    agreement_accuracy: Optional[float] = None
+    agreement_rate: float | None = None
+    agreement_accuracy: float | None = None
     divergence_count: int
-    divergence_rate: Optional[float] = None
-    divergence_accuracy_a: Optional[float] = None
-    divergence_accuracy_b: Optional[float] = None
+    divergence_rate: float | None = None
+    divergence_accuracy_a: float | None = None
+    divergence_accuracy_b: float | None = None
     model_a_superior_count: int
     model_b_superior_count: int
     both_correct_count: int
     both_incorrect_count: int
-    accuracy_delta: Optional[float] = None
+    accuracy_delta: float | None = None
 
 
 class ModelComparisonResponse(BaseModel):
     """Response containing comparative metrics across Python ML, LLM, and Ensemble."""
 
-    symbol: Optional[str] = None
+    symbol: str | None = None
     total_records_analyzed: int
-    models: List[ModelPerformanceResponse]
-    pairwise_comparisons: List[PairwiseComparisonResponse]
-    ensemble_lift_over_ml: Optional[float] = None
-    ensemble_lift_over_llm: Optional[float] = None
+    models: list[ModelPerformanceResponse]
+    pairwise_comparisons: list[PairwiseComparisonResponse]
+    ensemble_lift_over_ml: float | None = None
+    ensemble_lift_over_llm: float | None = None
     disclaimer: str
 
 
@@ -468,10 +468,10 @@ class ChatRequest(BaseModel):
     """User prompt to the market chat assistant with optional analysis context."""
 
     message: str = Field(..., min_length=1, max_length=2000, description="User question or inquiry")
-    symbol: Optional[str] = Field(None, max_length=30, description="Currently viewed instrument ticker")
-    instrument: Optional[str] = Field(None, max_length=30, description="Alias for symbol passed by client")
-    prediction_context: Optional[Dict[str, Any]] = Field(None, description="Active prediction result context")
-    conversation_history: Optional[List[ChatMessage]] = Field(default_factory=list, description="Prior conversation turns")
+    symbol: str | None = Field(None, max_length=30, description="Currently viewed instrument ticker")
+    instrument: str | None = Field(None, max_length=30, description="Alias for symbol passed by client")
+    prediction_context: dict[str, Any] | None = Field(None, description="Active prediction result context")
+    conversation_history: list[ChatMessage] | None = Field(default_factory=list, description="Prior conversation turns")
 
 
 class ChatResponse(BaseModel):
@@ -479,8 +479,8 @@ class ChatResponse(BaseModel):
 
     reply: str
     model: str
-    sources: List[str] = Field(default_factory=list)
-    limitations: List[str] = Field(default_factory=list)
+    sources: list[str] = Field(default_factory=list)
+    limitations: list[str] = Field(default_factory=list)
     timestamp: str
 
 
@@ -493,13 +493,13 @@ class ChartPointResponse(BaseModel):
     """Single point-in-time observation for interactive charting."""
 
     timestamp: str
-    open: Optional[float] = None
-    high: Optional[float] = None
-    low: Optional[float] = None
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
     close: float
-    volume: Optional[int] = None
-    change: Optional[float] = None
-    change_percent: Optional[float] = None
+    volume: int | None = None
+    change: float | None = None
+    change_percent: float | None = None
 
 
 class ChartForecastPointResponse(BaseModel):
@@ -508,9 +508,9 @@ class ChartForecastPointResponse(BaseModel):
     timestamp: str
     direction: str
     reference_price: float
-    predicted_price: Optional[float] = None
-    probability_up: Optional[float] = None
-    probability_down: Optional[float] = None
+    predicted_price: float | None = None
+    probability_up: float | None = None
+    probability_down: float | None = None
     horizon: str = "Next Trading Session (Close-to-Close)"
     label: str = "Model Forecast Point"
 
@@ -522,30 +522,30 @@ class ChartHistoricalDirectionPointResponse(BaseModel):
     origin_date: str
     target_date: str
     predicted_direction: str
-    probability: Optional[float] = None
-    probability_up: Optional[float] = None
-    probability_down: Optional[float] = None
+    probability: float | None = None
+    probability_up: float | None = None
+    probability_down: float | None = None
     model_name: str = "ensemble"
-    actual_direction: Optional[str] = None
-    actual_close: Optional[float] = None
-    reference_close: Optional[float] = None
-    actual_return_pct: Optional[float] = None
-    is_correct: Optional[bool] = None
+    actual_direction: str | None = None
+    actual_close: float | None = None
+    reference_close: float | None = None
+    actual_return_pct: float | None = None
+    is_correct: bool | None = None
 
 
 class ChartDataResponse(BaseModel):
     """Structured payload for live-updating and historical charts."""
 
     symbol: str
-    instrument_name: Optional[str] = None
+    instrument_name: str | None = None
     range: str
     interval: str
-    data_points: List[ChartPointResponse]
-    forecast_point: Optional[ChartForecastPointResponse] = None
-    historical_predictions: List[ChartHistoricalDirectionPointResponse] = Field(default_factory=list)
+    data_points: list[ChartPointResponse]
+    forecast_point: ChartForecastPointResponse | None = None
+    historical_predictions: list[ChartHistoricalDirectionPointResponse] = Field(default_factory=list)
     historical_numerical_available: bool = False
     last_updated: str
     source: str
     is_delayed: bool = True
-    session_state: Optional[str] = None
+    session_state: str | None = None
     note: str

@@ -5,8 +5,7 @@ Normalizes raw OHLCV series into canonical MarketOHLCV records.
 """
 
 from datetime import date, datetime, timedelta
-from typing import List, Optional
-from zoneinfo import ZoneInfo
+
 import pandas as pd
 import yfinance as yf
 
@@ -80,7 +79,7 @@ class YFinanceProvider(BaseMarketDataProvider):
         elif clean.startswith("^"):
             base = clean
             query_ticker = clean
-        elif clean.endswith(".NS") or clean.endswith(".BO"):
+        elif clean.endswith((".NS", ".BO")):
             base = clean.rsplit(".", 1)[0]
             query_ticker = clean
         else:
@@ -94,7 +93,7 @@ class YFinanceProvider(BaseMarketDataProvider):
         start_date: datetime,
         end_date: datetime,
         interval: str = "1d",
-    ) -> List[MarketOHLCV]:
+    ) -> list[MarketOHLCV]:
         """Fetch historical OHLCV data from Yahoo Finance and map to MarketOHLCV.
 
         Uses raw unadjusted price series (auto_adjust=False) to preserve true
@@ -167,7 +166,7 @@ class YFinanceProvider(BaseMarketDataProvider):
                 f"yfinance response missing required columns {missing_cols} for {query_ticker}"
             )
 
-        records: List[MarketOHLCV] = []
+        records: list[MarketOHLCV] = []
         for idx, row in df.iterrows():
             if isinstance(idx, pd.Timestamp):
                 ts = idx.to_pydatetime()
@@ -252,12 +251,12 @@ class YFinanceProvider(BaseMarketDataProvider):
 
         # Step 1: Attempt to read fast_info (lightweight metadata)
         fast_info = getattr(ticker, "fast_info", None)
-        last_price: Optional[float] = None
-        open_price: Optional[float] = None
-        day_high: Optional[float] = None
-        day_low: Optional[float] = None
-        prev_close: Optional[float] = None
-        volume: Optional[int] = None
+        last_price: float | None = None
+        open_price: float | None = None
+        day_high: float | None = None
+        day_low: float | None = None
+        prev_close: float | None = None
+        volume: int | None = None
         currency: str = "INR"
 
         if fast_info:
@@ -287,7 +286,7 @@ class YFinanceProvider(BaseMarketDataProvider):
                 logger.debug("fast_info attribute access encountered exception for %s: %s", query_ticker, e)
 
         # Step 2: Query intraday history for exact timestamp and fallback prices
-        as_of: Optional[datetime] = None
+        as_of: datetime | None = None
         try:
             df_intra = ticker.history(period="1d", interval="1m", auto_adjust=False)
             if df_intra is not None and not df_intra.empty:
@@ -360,8 +359,8 @@ class YFinanceProvider(BaseMarketDataProvider):
             as_of = retrieved_at
 
         # Step 5: Compute change and change percentage if previous close exists
-        change: Optional[float] = None
-        change_pct: Optional[float] = None
+        change: float | None = None
+        change_pct: float | None = None
         if prev_close is not None and prev_close > 0:
             change = round(last_price - prev_close, 4)
             change_pct = round((change / prev_close) * 100, 4)
@@ -440,7 +439,7 @@ class YFinanceIntradayProvider(BaseIntradayDataProvider):
         symbol: str,
         session_date: date,
         interval: IntradayInterval = IntradayInterval.M5,
-    ) -> List[IntradayCandle]:
+    ) -> list[IntradayCandle]:
         """Fetch raw intraday candles for a given symbol and trading date."""
         if not symbol or not isinstance(symbol, str) or not symbol.strip():
             raise ValidationError("symbol cannot be empty")
@@ -454,7 +453,7 @@ class YFinanceIntradayProvider(BaseIntradayDataProvider):
 
         query_ticker = (
             clean_symbol
-            if clean_symbol.endswith(".NS") or clean_symbol.endswith(".BO")
+            if clean_symbol.endswith((".NS", ".BO"))
             else f"{clean_symbol}{self._suffix}"
         )
 
@@ -494,7 +493,7 @@ class YFinanceIntradayProvider(BaseIntradayDataProvider):
                 f"yfinance intraday response missing required columns {missing_cols} for {query_ticker}"
             )
 
-        candles: List[IntradayCandle] = []
+        candles: list[IntradayCandle] = []
         for idx, row in df.iterrows():
             if isinstance(idx, pd.Timestamp):
                 ts = idx.to_pydatetime()
@@ -523,7 +522,7 @@ class YFinanceIntradayProvider(BaseIntradayDataProvider):
                 continue
 
             # Parse volume safely without fabrication
-            volume: Optional[int] = None
+            volume: int | None = None
             if "Volume" in row and not pd.isna(row["Volume"]):
                 try:
                     vol_int = int(row["Volume"])

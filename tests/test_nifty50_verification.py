@@ -5,7 +5,6 @@ from pathlib import Path
 
 from app.market.quality.nse_calendar import classify_nse_date, load_calendar_evidence
 
-
 ROOT = Path(__file__).resolve().parents[1]
 ARTIFACTS = ROOT / "research" / "forecasting_readiness" / "nifty50_verification"
 

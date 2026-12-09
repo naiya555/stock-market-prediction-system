@@ -15,9 +15,7 @@ Validates:
 12. TargetObservation serialization to dictionary (.to_dict()).
 """
 
-from datetime import datetime, timezone
-import math
-from typing import List
+from datetime import UTC, datetime
 
 import pytest
 
@@ -47,7 +45,7 @@ def _make_bar(
     v_low = min(low, open_, close)
     return MarketOHLCV(
         symbol=symbol,
-        timestamp=datetime(2026, month, day, 15, 30, tzinfo=timezone.utc),
+        timestamp=datetime(2026, month, day, 15, 30, tzinfo=UTC),
         open=open_,
         high=v_high,
         low=v_low,
@@ -328,8 +326,8 @@ def test_compute_target_series_low_level():
 
 def test_target_observation_serialization():
     """Verify TargetObservation.to_dict() serialization."""
-    ts = datetime(2026, 9, 1, 15, 30, tzinfo=timezone.utc)
-    next_ts = datetime(2026, 9, 2, 15, 30, tzinfo=timezone.utc)
+    ts = datetime(2026, 9, 1, 15, 30, tzinfo=UTC)
+    next_ts = datetime(2026, 9, 2, 15, 30, tzinfo=UTC)
 
     obs = TargetObservation(
         symbol="TEST",

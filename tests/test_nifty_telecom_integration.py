@@ -12,11 +12,11 @@ Verifies:
 7. Verification that protected data/predictions.db and models/.gitkeep remain pristine.
 """
 
-from datetime import date, datetime, timedelta, timezone
 import hashlib
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from unittest.mock import MagicMock, patch
+from unittest.mock import MagicMock
 
 import pytest
 
@@ -27,7 +27,6 @@ from app.market.benchmark import (
     get_sector_benchmark,
 )
 from app.market.instruments import (
-    INSTRUMENT_REGISTRY,
     InstrumentType,
     get_instrument,
     is_equity,
@@ -49,7 +48,6 @@ from app.training.feature_matrix import (
     assemble_feature_matrix,
     validate_feature_matrix_isolation,
 )
-
 
 # Expected SHA-256 baselines for protected files
 PROTECTED_DB_HASH = "d0cce57f5ca61f2732e233e89667a29dc4fa0da4bffda29438e3ffd7eabd473e"
@@ -121,7 +119,7 @@ class TestInstrumentIdentityAndSeparation:
         """Genuine equity bars continue to require and preserve full OHLCV observations."""
         eq_bar = MarketOHLCV(
             symbol="BHARTIARTL",
-            timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
+            timestamp=datetime(2024, 1, 1, tzinfo=UTC),
             open=1020.0,
             high=1035.0,
             low=1015.0,
@@ -144,7 +142,7 @@ class TestInstrumentIdentityAndSeparation:
         with pytest.raises(ValidationError, match="high .* cannot be lower than open"):
             MarketOHLCV(
                 symbol="BHARTIARTL",
-                timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
+                timestamp=datetime(2024, 1, 1, tzinfo=UTC),
                 open=1040.0,
                 high=1035.0,
                 low=1015.0,
@@ -158,7 +156,7 @@ class TestInstrumentIdentityAndSeparation:
         with pytest.raises(ValidationError, match="Partial OHLC data is invalid"):
             MarketOHLCV(
                 symbol="NIFTY_TELECOMMUNICATIONS",
-                timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
+                timestamp=datetime(2024, 1, 1, tzinfo=UTC),
                 open=2500.0,
                 high=None,
                 low=2480.0,
@@ -180,8 +178,8 @@ class TestNiftyIndicesProvider:
         with pytest.raises(ValueError, match="is a single-stock equity, not an index"):
             provider.fetch_historical_ohlcv(
                 symbol="BHARTIARTL",
-                start_date=datetime(2024, 1, 1, tzinfo=timezone.utc),
-                end_date=datetime(2024, 1, 10, tzinfo=timezone.utc),
+                start_date=datetime(2024, 1, 1, tzinfo=UTC),
+                end_date=datetime(2024, 1, 10, tzinfo=UTC),
             )
 
     def test_parse_official_json_response_with_hyphenated_ohl(self) -> None:
@@ -289,8 +287,8 @@ class TestNiftyIndicesProvider:
         with pytest.raises(RuntimeError, match="Official Nifty Indices retrieval failed"):
             provider.fetch_historical_ohlcv(
                 symbol="NIFTY_TELECOMMUNICATIONS",
-                start_date=datetime(2024, 1, 1, tzinfo=timezone.utc),
-                end_date=datetime(2024, 1, 10, tzinfo=timezone.utc),
+                start_date=datetime(2024, 1, 1, tzinfo=UTC),
+                end_date=datetime(2024, 1, 10, tzinfo=UTC),
             )
 
     def test_provider_empty_response_handling(self) -> None:
@@ -304,15 +302,15 @@ class TestNiftyIndicesProvider:
 
         bars = provider.fetch_historical_ohlcv(
             symbol="NIFTY_TELECOMMUNICATIONS",
-            start_date=datetime(2024, 1, 1, tzinfo=timezone.utc),
-            end_date=datetime(2024, 1, 10, tzinfo=timezone.utc),
+            start_date=datetime(2024, 1, 1, tzinfo=UTC),
+            end_date=datetime(2024, 1, 10, tzinfo=UTC),
         )
         assert bars == []
 
     def test_fetch_quote_returns_live_quote(self) -> None:
         mock_resp = MagicMock()
         mock_resp.status_code = 200
-        today = datetime.now(timezone.utc)
+        today = datetime.now(UTC)
         d1 = (today - timedelta(days=2)).strftime("%d %b %Y")
         d2 = (today - timedelta(days=1)).strftime("%d %b %Y")
         raw_rows = [
@@ -340,7 +338,7 @@ class TestFeatureMatrixAndPipelineCompatibility:
         """Generate 60 bars of valid daily close-only index data with unavailable OHLC and volume."""
         bars = []
         base_price = 2500.0
-        start = datetime(2024, 1, 1, tzinfo=timezone.utc)
+        start = datetime(2024, 1, 1, tzinfo=UTC)
         for i in range(60):
             ts = start + timedelta(days=i)
             price = base_price + i * 2.5 + (5.0 if i % 2 == 0 else -3.0)
@@ -477,7 +475,7 @@ class TestRelativePerformanceContext:
         stock_bars = [
             MarketOHLCV(
                 symbol="BHARTIARTL",
-                timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
+                timestamp=datetime(2024, 1, 1, tzinfo=UTC),
                 open=1000.0,
                 high=1010.0,
                 low=990.0,
@@ -487,7 +485,7 @@ class TestRelativePerformanceContext:
             ),
             MarketOHLCV(
                 symbol="BHARTIARTL",
-                timestamp=datetime(2024, 1, 2, tzinfo=timezone.utc),
+                timestamp=datetime(2024, 1, 2, tzinfo=UTC),
                 open=1000.0,
                 high=1050.0,
                 low=1000.0,
@@ -499,7 +497,7 @@ class TestRelativePerformanceContext:
         index_bars = [
             MarketOHLCV(
                 symbol="NIFTY_TELECOMMUNICATIONS",
-                timestamp=datetime(2024, 1, 1, tzinfo=timezone.utc),
+                timestamp=datetime(2024, 1, 1, tzinfo=UTC),
                 open=None,
                 high=None,
                 low=None,
@@ -511,7 +509,7 @@ class TestRelativePerformanceContext:
             ),
             MarketOHLCV(
                 symbol="NIFTY_TELECOMMUNICATIONS",
-                timestamp=datetime(2024, 1, 2, tzinfo=timezone.utc),
+                timestamp=datetime(2024, 1, 2, tzinfo=UTC),
                 open=None,
                 high=None,
                 low=None,

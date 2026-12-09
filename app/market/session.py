@@ -13,7 +13,6 @@ Session Phases (IST = UTC+05:30):
 from dataclasses import dataclass
 from datetime import date, datetime, time, timedelta
 from enum import Enum
-from typing import Optional, Set
 from zoneinfo import ZoneInfo
 
 # Canonical Indian market timezone
@@ -27,7 +26,7 @@ POST_CLOSE_END = time(16, 0, 0)
 
 # Standard NSE declared trading holidays for 2026 (calendar year)
 # Source: NSE India Master Circular / Circulars on Trading Holidays
-NSE_HOLIDAYS_2026: Set[date] = {
+NSE_HOLIDAYS_2026: set[date] = {
     date(2026, 1, 26),  # Republic Day
     date(2026, 3, 3),   # Holi
     date(2026, 3, 20),  # Id-Ul-Fitr (Ramzan Id)
@@ -66,8 +65,8 @@ class MarketSessionInfo:
     session_date: date
     is_weekend: bool
     is_holiday: bool
-    next_open: Optional[datetime] = None
-    next_close: Optional[datetime] = None
+    next_open: datetime | None = None
+    next_close: datetime | None = None
 
     def to_dict(self) -> dict:
         """Convert session info to dictionary with ISO formatted timestamps."""
@@ -83,7 +82,7 @@ class MarketSessionInfo:
         }
 
 
-def _localize_to_ist(dt: Optional[datetime] = None) -> datetime:
+def _localize_to_ist(dt: datetime | None = None) -> datetime:
     """Ensure datetime is localized to Asia/Kolkata (IST)."""
     if dt is None:
         return datetime.now(IST)
@@ -92,12 +91,12 @@ def _localize_to_ist(dt: Optional[datetime] = None) -> datetime:
     return dt.astimezone(IST)
 
 
-def _is_trading_day(d: date, holidays: Set[date]) -> bool:
+def _is_trading_day(d: date, holidays: set[date]) -> bool:
     """Return True if date is a Monday-Friday non-holiday."""
     return d.weekday() < 5 and d not in holidays
 
 
-def _get_next_trading_day(from_date: date, holidays: Set[date]) -> date:
+def _get_next_trading_day(from_date: date, holidays: set[date]) -> date:
     """Find the next upcoming trading day strictly after from_date."""
     curr = from_date + timedelta(days=1)
     while not _is_trading_day(curr, holidays):
@@ -106,8 +105,8 @@ def _get_next_trading_day(from_date: date, holidays: Set[date]) -> date:
 
 
 def get_market_session(
-    dt: Optional[datetime] = None,
-    holidays: Optional[Set[date]] = None,
+    dt: datetime | None = None,
+    holidays: set[date] | None = None,
 ) -> MarketSessionInfo:
     """Determine the current Indian equity market session state for a given timestamp.
 

@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-from typing import Any, Dict, Iterable
+from typing import Any
 
 import numpy as np
 import pandas as pd
-
 
 REGIMES = ("volatility", "trend")
 INTERVAL_LEVELS = (0.50, 0.80, 0.90, 0.95)
@@ -37,11 +36,11 @@ def _labels(signals: pd.DataFrame, train_signals: pd.DataFrame) -> pd.DataFrame:
     }, index=signals.index)
 
 
-def _stats(actual: np.ndarray, predicted: np.ndarray, reference: np.ndarray) -> Dict[str, Any]:
+def _stats(actual: np.ndarray, predicted: np.ndarray, reference: np.ndarray) -> dict[str, Any]:
     residual = actual - predicted
     absolute = np.abs(residual)
     return {
-        "samples": int(len(actual)),
+        "samples": len(actual),
         "mae": float(absolute.mean()) if len(actual) else None,
         "rmse": float(np.sqrt(np.mean(residual ** 2))) if len(actual) else None,
         "mean_residual": float(residual.mean()) if len(actual) else None,
@@ -60,7 +59,7 @@ def _intervals(
     actual: np.ndarray,
     predicted: np.ndarray,
     residual_history: np.ndarray,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     if len(residual_history) < 50:
         return {
             str(level): {
@@ -76,7 +75,7 @@ def _intervals(
         lower, upper = predicted + low, predicted + high
         output[str(level)] = {
             "status": "WALK_FORWARD_EMPIRICAL",
-            "residual_history_samples": int(len(residual_history)),
+            "residual_history_samples": len(residual_history),
             "lower_residual": float(low),
             "upper_residual": float(high),
             "average_width": float(high - low),
@@ -90,7 +89,7 @@ def evaluate_walk_forward(
     n_splits: int = 5,
     min_train_ratio: float = 0.4,
     embargo: int = 1,
-) -> Dict[str, Any]:
+) -> dict[str, Any]:
     signals = _signals(frame)
     n_rows = len(frame)
     initial = max(50, int(n_rows * min_train_ratio))
@@ -155,8 +154,8 @@ def evaluate_walk_forward(
     }
 
 
-def aggregate_regime_results(evaluation: Dict[str, Any]) -> Dict[str, Any]:
-    output: Dict[str, Any] = {}
+def aggregate_regime_results(evaluation: dict[str, Any]) -> dict[str, Any]:
+    output: dict[str, Any] = {}
     for dimension in REGIMES:
         output[dimension] = {}
         labels = {

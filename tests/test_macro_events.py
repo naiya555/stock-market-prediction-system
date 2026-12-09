@@ -5,16 +5,14 @@ point-in-time temporal isolation, RBI and SEBI XML parsing, external market obse
 and offline deterministic execution without live network dependencies.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
+
 import pytest
 
 from app.core.schemas import ValidationError
 from app.events import (
-    BaseEventProvider,
     EventCategory,
-    EventCleaningResult,
-    EventDeduplicationSummary,
     EventProviderError,
     ExternalMarketObservation,
     ExternalMarketProvider,

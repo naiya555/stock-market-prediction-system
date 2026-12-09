@@ -5,22 +5,23 @@ canonical feature matrix assembly, data quality validation, and trained
 model inference without automatic on-the-fly retraining.
 """
 
-from datetime import datetime, timedelta, timezone
 import json
 import logging
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-from typing import Any, Dict, List, Optional, Tuple, Union
+from typing import Any
 
-import numpy as np
 import pandas as pd
 
 from app.core.logging_config import sanitize_log_field
-from app.core.schemas import MarketOHLCV
+from app.market.instruments import (
+    INSTRUMENT_REGISTRY,
+    is_index,
+    resolve_canonical_symbol,
+)
 from app.market.pipeline import (
-    MarketDataPipelineResult,
     run_market_data_pipeline,
 )
-from app.market.instruments import INSTRUMENT_REGISTRY, is_equity, is_index, resolve_canonical_symbol
 from app.market.providers.base import BaseMarketDataProvider
 from app.market.providers.nifty_indices_provider import NiftyIndicesProvider
 from app.market.providers.yfinance_provider import YFinanceProvider
@@ -63,10 +64,10 @@ class PredictionService:
 
     def __init__(
         self,
-        provider: Optional[BaseMarketDataProvider] = None,
-        models_dir: Optional[Union[str, Path]] = None,
-        model_registry: Optional[Dict[str, Any]] = None,
-        repository: Optional[Any] = None,
+        provider: BaseMarketDataProvider | None = None,
+        models_dir: str | Path | None = None,
+        model_registry: dict[str, Any] | None = None,
+        repository: Any | None = None,
     ) -> None:
         """Initialize prediction service with data provider, model storage, and optional repository.
 
@@ -78,7 +79,7 @@ class PredictionService:
         """
         self.provider = provider or YFinanceProvider()
         self.models_dir = Path(models_dir) if models_dir else Path("models")
-        self.model_registry: Dict[str, Any] = dict(model_registry) if model_registry else {}
+        self.model_registry: dict[str, Any] = dict(model_registry) if model_registry else {}
         self.repository = repository
 
     def _get_default_artifact_path(self, model_name: str) -> Path:
@@ -96,7 +97,7 @@ class PredictionService:
         self.model_registry[model_name] = model
         logger.info("Registered in-memory model for '%s'", model_name)
 
-    def get_instrument_catalog(self) -> List[Dict[str, Any]]:
+    def get_instrument_catalog(self) -> list[dict[str, Any]]:
         """Return canonical instrument catalog with authoritative model availability status.
 
         Enforces architectural separation:
@@ -109,7 +110,7 @@ class PredictionService:
         from app.prediction.router import model_router
 
         for symbol, inst in INSTRUMENT_REGISTRY.items():
-            canon, cap_status, reason, prereq = model_router.inspect_instrument(symbol)
+            _canon, cap_status, reason, prereq = model_router.inspect_instrument(symbol)
             is_ready = (cap_status == model_router.inspect_instrument("BHARTIARTL")[1])
             compat = []
             if is_ready:
@@ -144,10 +145,10 @@ class PredictionService:
     def _resolve_model(
         self,
         model_name: str,
-        explicit_artifact_path: Optional[Union[str, Path]] = None,
-        preloaded_model: Optional[Any] = None,
-        symbol: Optional[str] = None,
-    ) -> Tuple[Optional[Any], Optional[str]]:
+        explicit_artifact_path: str | Path | None = None,
+        preloaded_model: Any | None = None,
+        symbol: str | None = None,
+    ) -> tuple[Any | None, str | None]:
         """Resolve a fitted model from preloaded object, in-memory registry, or disk.
 
         Enforces strict instrument compatibility gates:
@@ -213,12 +214,11 @@ class PredictionService:
                 if not getattr(reg_model, "is_fitted", False):
                     return None, f"Registry model for '{model_name}' is not fitted."
                 reg_sym = getattr(reg_model, "symbol", None)
-                if canon_sym and reg_sym:
-                    if resolve_canonical_symbol(reg_sym) != canon_sym:
-                        return None, (
-                            f"Registry model for '{model_name}' was fitted for '{reg_sym}' and "
-                            f"cannot be reused for '{symbol}'. Equity models are symbol-specific."
-                        )
+                if canon_sym and reg_sym and resolve_canonical_symbol(reg_sym) != canon_sym:
+                    return None, (
+                        f"Registry model for '{model_name}' was fitted for '{reg_sym}' and "
+                        f"cannot be reused for '{symbol}'. Equity models are symbol-specific."
+                    )
                 return reg_model, None
 
         # 3. Persistent filesystem artifact
@@ -311,7 +311,7 @@ class PredictionService:
         self,
         symbol: str,
         request: PredictionRequest,
-    ) -> Optional[QuoteContext]:
+    ) -> QuoteContext | None:
         """Acquire verified current price quote context for inference.
 
         Enforces strict point-in-time isolation: if request.as_of_date is set,
@@ -358,7 +358,7 @@ class PredictionService:
     def predict(
         self,
         request: PredictionRequest,
-        preloaded_model: Optional[Any] = None,
+        preloaded_model: Any | None = None,
         persist: bool = False,
     ) -> PredictionResult:
         """Execute directional movement prediction for a stock symbol.
@@ -378,7 +378,7 @@ class PredictionService:
         Returns:
             PredictionResult detailing direction, probability, data quality, and metadata.
         """
-        pred_time_str = datetime.now(timezone.utc).isoformat()
+        pred_time_str = datetime.now(UTC).isoformat()
         clean_symbol = request.symbol.strip().upper()
 
         # Step 1: Request Validation
@@ -413,7 +413,7 @@ class PredictionService:
 
         quote_context = self._fetch_quote_context(clean_symbol, request)
 
-        ref_time = request.as_of_date or datetime.now(timezone.utc)
+        ref_time = request.as_of_date or datetime.now(UTC)
         start_date = ref_time - timedelta(days=request.lookback_days)
 
         # Step 2: Market Data Retrieval
@@ -683,8 +683,8 @@ class PredictionService:
         status: PredictionStatus,
         error_message: str,
         model_name: str,
-        data_quality: Optional[PredictionDataQuality] = None,
-        quote_context: Optional[QuoteContext] = None,
+        data_quality: PredictionDataQuality | None = None,
+        quote_context: QuoteContext | None = None,
     ) -> PredictionResult:
         """Construct standard error result container."""
         if data_quality is None:
@@ -724,10 +724,10 @@ class PredictionService:
 def train_and_persist_baseline_model(
     symbol: str = "BHARTIARTL",
     model_name: str = "xgboost",
-    output_path: Optional[Union[str, Path]] = None,
+    output_path: str | Path | None = None,
     lookback_days: int = 5 * 365,
-    end_date: Optional[datetime] = None,
-    provider: Optional[BaseMarketDataProvider] = None,
+    end_date: datetime | None = None,
+    provider: BaseMarketDataProvider | None = None,
 ) -> Path:
     """Deliberately train and serialize a baseline direction classifier to disk.
 
@@ -749,7 +749,7 @@ def train_and_persist_baseline_model(
         ValueError: On unsupported model_name or insufficient labeled training data.
     """
     prov = provider or YFinanceProvider()
-    cutoff = end_date or datetime.now(timezone.utc)
+    cutoff = end_date or datetime.now(UTC)
     start_date = cutoff - timedelta(days=lookback_days)
 
     pipeline_result = run_market_data_pipeline(
@@ -771,7 +771,7 @@ def train_and_persist_baseline_model(
     out_p = (
         Path(output_path)
         if output_path
-        else Path("models") / (f"xgboost_direction.json" if model_name == "xgboost" else "lightgbm_direction.txt")
+        else Path("models") / ("xgboost_direction.json" if model_name == "xgboost" else "lightgbm_direction.txt")
     )
     out_p.parent.mkdir(parents=True, exist_ok=True)
 

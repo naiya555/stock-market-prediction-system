@@ -15,14 +15,12 @@ Validates:
 12. Integration into MarketDataPipelineResult and MovingAverageFeatures.
 """
 
-from datetime import datetime, timezone
-import math
+from datetime import UTC, datetime
 
 import pytest
 
 from app.core.schemas import MarketOHLCV
 from app.market.candlestick import (
-    CandlestickFeatures,
     calculate_candlestick_features,
     calculate_single_candlestick,
     compute_candlestick_features,
@@ -42,7 +40,7 @@ def _make_bar(
     """Helper to generate valid canonical MarketOHLCV bars."""
     return MarketOHLCV(
         symbol=symbol,
-        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=timezone.utc),
+        timestamp=datetime(2026, 9, day, 10, 0, tzinfo=UTC),
         open=open_,
         high=high,
         low=low,
@@ -54,7 +52,7 @@ def _make_bar(
 
 def test_bullish_candle_manual_trace():
     """Verify exact formula values for a manually verifiable bullish candle."""
-    ts = datetime(2026, 9, 1, 10, 0, tzinfo=timezone.utc)
+    ts = datetime(2026, 9, 1, 10, 0, tzinfo=UTC)
     # Open=100.0, High=110.0, Low=90.0, Close=105.0
     feat = calculate_single_candlestick(
         open_=100.0,
@@ -355,7 +353,7 @@ def test_future_data_independence():
 
 def test_serialization_and_to_dict():
     """Verify CandlestickFeatures.to_dict produces flat dictionary with exact keys and ISO timestamp."""
-    ts = datetime(2026, 9, 1, 10, 0, tzinfo=timezone.utc)
+    ts = datetime(2026, 9, 1, 10, 0, tzinfo=UTC)
     feat = calculate_single_candlestick(
         open_=100.0,
         high=110.0,

@@ -10,11 +10,10 @@ Verifies:
 7. Protected file hashes remain pristine.
 """
 
-from datetime import datetime, timedelta, timezone
 import hashlib
 import json
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
-import pytest
 
 from app.history.data_readiness import (
     HistoricalReadinessReport,
@@ -105,8 +104,8 @@ class TestCutoffAndAntiLeakageEnforcement:
 
     def test_prohibit_backfilling_today_news_onto_historical_dates(self) -> None:
         """Verify that current news publication dates cannot be matched to historical cutoffs."""
-        now = datetime.now(timezone.utc)
-        historical_cutoff = datetime(2025, 10, 27, 15, 30, tzinfo=timezone.utc)
+        now = datetime.now(UTC)
+        historical_cutoff = datetime(2025, 10, 27, 15, 30, tzinfo=UTC)
 
         # Gap between today and cutoff must be strictly > 300 days
         gap_days = (now - historical_cutoff).days

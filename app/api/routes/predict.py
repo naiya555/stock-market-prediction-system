@@ -4,11 +4,12 @@ Executes point-in-time quantitative time-series forecasting (XGBoost/LightGBM)
 and multi-agent ensemble synthesis (ML + Gemma 3 12B LLM) through canonical service contracts.
 """
 
-from datetime import date, datetime, timedelta, timezone
 import html
 import logging
 import math
-from typing import Any, List, Optional
+from datetime import UTC, date, datetime, timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
@@ -19,10 +20,6 @@ from app.api.dependencies import (
     get_prediction_repository,
     get_prediction_service,
 )
-from app.events.cleaner import deduplicate_events, filter_events_point_in_time
-from app.events.providers.base import BaseEventProvider
-from app.news.cleaner import deduplicate_news, filter_news_point_in_time
-from app.news.providers.base import BaseNewsProvider
 from app.api.schemas import (
     ChartDataResponse,
     ChartForecastPointResponse,
@@ -38,15 +35,19 @@ from app.api.schemas import (
     QuoteContextResponse,
     TargetRangeResponse,
 )
-from zoneinfo import ZoneInfo
-from app.llm.schemas import LLMExplanationResult
 from app.database.repository import PredictionRepository
+from app.events.cleaner import deduplicate_events, filter_events_point_in_time
+from app.events.providers.base import BaseEventProvider
+from app.llm.schemas import LLMExplanationResult
+from app.news.cleaner import deduplicate_news, filter_news_point_in_time
+from app.news.providers.base import BaseNewsProvider
 from app.prediction.contract import (
     PredictionDataQuality,
-    PredictionRequest as DomainPredictionRequest,
-    PredictionResult,
     PredictionStatus,
     QuoteContext,
+)
+from app.prediction.contract import (
+    PredictionRequest as DomainPredictionRequest,
 )
 from app.prediction.ensemble import (
     EnsemblePredictionResult,
@@ -60,7 +61,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _sanitize_public_quote_error(msg: Optional[str]) -> Optional[str]:
+def _sanitize_public_quote_error(msg: str | None) -> str | None:
     """Sanitize internal diagnostics in quote error messages to prevent leakage."""
     if not msg:
         return None
@@ -69,7 +70,7 @@ def _sanitize_public_quote_error(msg: Optional[str]) -> Optional[str]:
     return msg
 
 
-def _map_quote_context(qc: Optional[QuoteContext]) -> Optional[QuoteContextResponse]:
+def _map_quote_context(qc: QuoteContext | None) -> QuoteContextResponse | None:
     """Map domain QuoteContext to API QuoteContextResponse schema."""
     if not qc:
         return None
@@ -93,7 +94,7 @@ def _map_quote_context(qc: Optional[QuoteContext]) -> Optional[QuoteContextRespo
     )
 
 
-def _map_data_quality(dq: Optional[PredictionDataQuality]) -> Optional[DataQualityResponse]:
+def _map_data_quality(dq: PredictionDataQuality | None) -> DataQualityResponse | None:
     """Map domain PredictionDataQuality to API DataQualityResponse schema."""
     if not dq:
         return None
@@ -160,7 +161,7 @@ def _sanitize_and_bound_string_list(
     items: Any,
     max_items: int = 25,
     max_item_length: int = 500,
-) -> List[str]:
+) -> list[str]:
     """Sanitize list of untrusted strings with element-level and collection bounds."""
     if not items:
         return []
@@ -172,7 +173,7 @@ def _sanitize_and_bound_string_list(
     else:
         raw_list = [items]
 
-    sanitized: List[str] = []
+    sanitized: list[str] = []
     for elem in raw_list:
         if elem is None:
             continue
@@ -186,7 +187,7 @@ def _sanitize_and_bound_string_list(
     return sanitized
 
 
-def _map_llm_explanation(exp: Optional[LLMExplanationResult]) -> Optional[LLMExplanationResponse]:
+def _map_llm_explanation(exp: LLMExplanationResult | None) -> LLMExplanationResponse | None:
     """Map domain LLMExplanationResult to API LLMExplanationResponse schema with bounds and HTML escaping."""
     if not exp:
         return None
@@ -262,7 +263,7 @@ def _map_ensemble_details(res: EnsemblePredictionResult) -> EnsembleDetailsRespo
     )
 
 
-def _sanitize_public_error_message(msg: Optional[str], model_name: str, symbol: Optional[str] = None) -> Optional[str]:
+def _sanitize_public_error_message(msg: str | None, model_name: str, symbol: str | None = None) -> str | None:
     """Sanitize internal diagnostics to prevent filesystem path and exception leakage."""
     if not msg:
         return None
@@ -345,7 +346,7 @@ def predict(
     ensemble_service: EnsembleService = Depends(get_ensemble_service),
     repository: PredictionRepository = Depends(get_prediction_repository),
     news_provider: BaseNewsProvider = Depends(get_news_provider),
-    event_providers: List[BaseEventProvider] = Depends(get_event_providers),
+    event_providers: list[BaseEventProvider] = Depends(get_event_providers),
 ) -> PredictionResponse:
     """Validate request, run inference through existing services, and return structured response."""
     clean_symbol = payload.symbol.strip().upper()
@@ -364,7 +365,7 @@ def predict(
 
     if not routing.is_supported:
         from app.api.schemas import PredictionDataQualityResponse
-        now_iso = datetime.now(timezone.utc).isoformat()
+        now_iso = datetime.now(UTC).isoformat()
         return PredictionResponse(
             prediction_id=None,
             symbol=clean_symbol,
@@ -439,11 +440,11 @@ def predict(
         # Establish timezone-aware point-in-time information cutoff
         if payload.as_of_date is not None:
             if payload.as_of_date.tzinfo is None:
-                cutoff_time = payload.as_of_date.replace(tzinfo=timezone.utc)
+                cutoff_time = payload.as_of_date.replace(tzinfo=UTC)
             else:
                 cutoff_time = payload.as_of_date
         else:
-            cutoff_time = datetime.now(timezone.utc)
+            cutoff_time = datetime.now(UTC)
 
         # 1a. Acquire and filter point-in-time news articles
         articles = []
@@ -663,17 +664,23 @@ def get_chart_data(
     if clean_range not in ("today", "5d", "1m", "6m", "1y"):
         clean_range = "1m"
 
-    from app.market.instruments import INSTRUMENT_REGISTRY, is_index, resolve_canonical_symbol
-    from app.market.providers.nifty_indices_provider import NiftyIndicesProvider
-    from app.market.providers.yfinance_provider import YFinanceProvider, INDEX_SYMBOL_MAP
     import yfinance as yf
+
+    from app.market.instruments import (
+        INSTRUMENT_REGISTRY,
+        resolve_canonical_symbol,
+    )
+    from app.market.providers.nifty_indices_provider import NiftyIndicesProvider
+    from app.market.providers.yfinance_provider import (
+        INDEX_SYMBOL_MAP,
+    )
 
     canon_sym = resolve_canonical_symbol(clean_symbol)
     inst_name = INSTRUMENT_REGISTRY[canon_sym].name if canon_sym in INSTRUMENT_REGISTRY else clean_symbol
-    now_utc = datetime.now(timezone.utc)
+    now_utc = datetime.now(UTC)
     now_ist_str = datetime.now(ZoneInfo("Asia/Kolkata")).isoformat()
 
-    pts: List[ChartPointResponse] = []
+    pts: list[ChartPointResponse] = []
     source_name = "yfinance"
     note = "Prices reflect confirmed provider market observations with ~15m exchange delay."
 
@@ -765,11 +772,11 @@ def get_chart_data(
 
     # Build forecast point and genuine historical directional records (read-only)
     f_point = None
-    historical_preds: List[ChartHistoricalDirectionPointResponse] = []
+    historical_preds: list[ChartHistoricalDirectionPointResponse] = []
     try:
         from app.market.session import NSE_HOLIDAYS_2026, _get_next_trading_day
 
-        def _parse_ist_date(raw_ts: Any) -> Optional[date]:
+        def _parse_ist_date(raw_ts: Any) -> date | None:
             if not raw_ts:
                 return None
             dt = datetime.fromisoformat(str(raw_ts))
@@ -778,7 +785,7 @@ def get_chart_data(
             return dt.date()
 
         recent_preds = repository.list_predictions(symbol=canon_sym, limit=200)
-        latest_target_str: Optional[str] = None
+        latest_target_str: str | None = None
         if recent_preds:
             p = recent_preds[0]
             if p.get("predicted_direction") in ("UP", "DOWN") and pts:
@@ -824,11 +831,11 @@ def get_chart_data(
             p_down = rec.get("probability_down")
             prob = p_up if direction == "UP" else p_down
 
-            actual_dir: Optional[str] = None
-            actual_close: Optional[float] = None
-            ref_close: Optional[float] = None
-            actual_ret_pct: Optional[float] = None
-            is_correct: Optional[bool] = None
+            actual_dir: str | None = None
+            actual_close: float | None = None
+            ref_close: float | None = None
+            actual_ret_pct: float | None = None
+            is_correct: bool | None = None
 
             persisted_actual = repository.get_actual(rec["prediction_id"])
             if persisted_actual and persisted_actual.get("actual_direction") in ("UP", "DOWN"):

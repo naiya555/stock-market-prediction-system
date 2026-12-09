@@ -10,10 +10,8 @@ Validates:
 7. Empirical target class distribution across real market sessions.
 """
 
-from datetime import datetime
-import math
-from pathlib import Path
 import sys
+from pathlib import Path
 
 # Configure UTF-8 encoding on Windows if supported
 if hasattr(sys.stdout, "reconfigure"):
@@ -31,7 +29,6 @@ from app.market.pipeline import run_market_data_pipeline
 from app.market.providers.yfinance_provider import YFinanceProvider
 from app.prediction.target import (
     DirectionTarget,
-    TargetObservation,
     generate_direction_targets,
 )
 
@@ -172,10 +169,10 @@ def verify_real_data_targets() -> int:
     print("==================================================")
     print(f"Symbol:                 {symbol}")
     print(f"Historical Range:       {first_date} to {last_date}")
-    print(f"Formula Verified:       target_return[t] = close[t+1] / close[t] - 1.0")
-    print(f"Binary Rule:            UP if return > 0.0 else DOWN (zero return -> DOWN)")
-    print(f"Final Row Policy:       Strictly None (Missing Target)")
-    print(f"Temporal Leakage:       Zero (features isolated from outcome)")
+    print("Formula Verified:       target_return[t] = close[t+1] / close[t] - 1.0")
+    print("Binary Rule:            UP if return > 0.0 else DOWN (zero return -> DOWN)")
+    print("Final Row Policy:       Strictly None (Missing Target)")
+    print("Temporal Leakage:       Zero (features isolated from outcome)")
     print("==================================================\n")
     return 0
 

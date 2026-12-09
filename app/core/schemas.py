@@ -7,12 +7,11 @@ Preserves explicit point-in-time timestamps and data provenance.
 
 from dataclasses import asdict, dataclass
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any
 
 
 class ValidationError(ValueError):
     """Raised when canonical schema validation fails."""
-    pass
 
 
 @dataclass(frozen=True)
@@ -21,8 +20,8 @@ class DataSourceMetadata:
 
     source_name: str
     retrieved_at: datetime
-    source_url: Optional[str] = None
-    details: Optional[Dict[str, Any]] = None
+    source_url: str | None = None
+    details: dict[str, Any] | None = None
 
     def __post_init__(self) -> None:
         if not self.source_name or not self.source_name.strip():
@@ -30,7 +29,7 @@ class DataSourceMetadata:
         if not isinstance(self.retrieved_at, datetime):
             raise ValidationError("retrieved_at must be a valid datetime instance")
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert metadata to dictionary representation."""
         data = asdict(self)
         data["retrieved_at"] = self.retrieved_at.isoformat()
@@ -48,11 +47,11 @@ class MarketOHLCV:
 
     symbol: str
     timestamp: datetime
-    open: Optional[float] = None
-    high: Optional[float] = None
-    low: Optional[float] = None
+    open: float | None = None
+    high: float | None = None
+    low: float | None = None
     close: float = 0.0
-    volume: Optional[int] = 0
+    volume: int | None = 0
     source: str = ""
     is_close_only: bool = False
     volume_reported: bool = True
@@ -143,7 +142,7 @@ class MarketOHLCV:
         """Synthetic fallback for legacy calculations; explicitly distinct from observed low."""
         return self.low if self.low is not None else self.close
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize record to dictionary with ISO formatted timestamp."""
         data = asdict(self)
         data["timestamp"] = self.timestamp.isoformat()
@@ -160,8 +159,8 @@ class MarketQuote:
     timestamp: datetime
     price: float
     source: str
-    previous_close: Optional[float] = None
-    volume: Optional[int] = None
+    previous_close: float | None = None
+    volume: int | None = None
 
     def __post_init__(self) -> None:
         if not self.symbol or not self.symbol.strip():
@@ -192,7 +191,7 @@ class MarketQuote:
             raise ValidationError("source cannot be empty")
         object.__setattr__(self, "source", self.source.strip())
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Serialize quote to dictionary with ISO formatted timestamp."""
         data = asdict(self)
         data["timestamp"] = self.timestamp.isoformat()

@@ -7,13 +7,14 @@ Constructs secure, anti-injection system instructions and user prompts for:
 Enforces untrusted data sandboxing via XML-style encapsulation and explicit JSON schema contracts.
 """
 
-from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
+from collections.abc import Sequence
+from typing import Any
 
 from app.events.schemas import MacroEvent
 from app.news.schemas import NewsArticle
 
 
-def _sanitize_untrusted_text(text: Optional[str]) -> str:
+def _sanitize_untrusted_text(text: str | None) -> str:
     """Sanitize and escape untrusted context text to prevent delimiter breakouts."""
     if not text:
         return ""
@@ -60,9 +61,9 @@ JSON Output Schema:
 
 
 def build_context_extraction_prompt(
-    articles: Sequence[Union[NewsArticle, Dict[str, Any]]],
-    events: Optional[Sequence[Union[MacroEvent, Dict[str, Any]]]] = None,
-) -> Tuple[str, str]:
+    articles: Sequence[NewsArticle | dict[str, Any]],
+    events: Sequence[MacroEvent | dict[str, Any]] | None = None,
+) -> tuple[str, str]:
     """Build system instructions and user prompt for Role A context extraction.
 
     Args:
@@ -72,7 +73,7 @@ def build_context_extraction_prompt(
     Returns:
         Tuple of (system_instruction, user_prompt).
     """
-    context_lines: List[str] = []
+    context_lines: list[str] = []
 
     # Format news articles
     for i, item in enumerate(articles, 1):
@@ -166,10 +167,10 @@ JSON Output Schema:
 
 def build_qualitative_reasoning_prompt(
     symbol: str,
-    articles: Sequence[Union[NewsArticle, Dict[str, Any]]],
-    events: Optional[Sequence[Union[MacroEvent, Dict[str, Any]]]] = None,
-    context_summary: Optional[str] = None,
-) -> Tuple[str, str]:
+    articles: Sequence[NewsArticle | dict[str, Any]],
+    events: Sequence[MacroEvent | dict[str, Any]] | None = None,
+    context_summary: str | None = None,
+) -> tuple[str, str]:
     """Build system instructions and user prompt for Role B qualitative reasoning.
 
     Args:
@@ -182,10 +183,10 @@ def build_qualitative_reasoning_prompt(
         Tuple of (system_instruction, user_prompt).
     """
     clean_sym = symbol.strip().upper()
-    if clean_sym.endswith(".NS") or clean_sym.endswith(".BO"):
+    if clean_sym.endswith((".NS", ".BO")):
         clean_sym = clean_sym.rsplit(".", 1)[0]
 
-    context_lines: List[str] = []
+    context_lines: list[str] = []
 
     if context_summary:
         context_lines.append(f"[Synthesized Context]\n{_sanitize_untrusted_text(context_summary)}")
@@ -291,12 +292,12 @@ JSON Output Schema:
 
 def build_prediction_explanation_prompt(
     symbol: str,
-    articles: Sequence[Union[NewsArticle, Dict[str, Any]]],
-    events: Optional[Sequence[Union[MacroEvent, Dict[str, Any]]]] = None,
-    quantitative_direction: Optional[str] = None,
-    quantitative_probability: Optional[float] = None,
-    quantitative_probability_down: Optional[float] = None,
-) -> Tuple[str, str, Dict[str, str]]:
+    articles: Sequence[NewsArticle | dict[str, Any]],
+    events: Sequence[MacroEvent | dict[str, Any]] | None = None,
+    quantitative_direction: str | None = None,
+    quantitative_probability: float | None = None,
+    quantitative_probability_down: float | None = None,
+) -> tuple[str, str, dict[str, str]]:
     """Build system instructions and user prompt for evidence-grounded prediction explanation.
 
     Args:
@@ -311,11 +312,11 @@ def build_prediction_explanation_prompt(
         Tuple of (system_instruction, user_prompt, known_provenance_map).
     """
     clean_sym = symbol.strip().upper()
-    if clean_sym.endswith(".NS") or clean_sym.endswith(".BO"):
+    if clean_sym.endswith((".NS", ".BO")):
         clean_sym = clean_sym.rsplit(".", 1)[0]
 
-    context_lines: List[str] = []
-    known_provenance: Dict[str, str] = {}
+    context_lines: list[str] = []
+    known_provenance: dict[str, str] = {}
 
     for i, item in enumerate(articles, 1):
         tag = f"[News {i}]"

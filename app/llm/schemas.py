@@ -6,10 +6,10 @@ Enforces validation, timezone awareness, source attribution, and explicit separa
 between qualitative text reasoning and authoritative quantitative machine learning outputs.
 """
 
-from dataclasses import asdict, dataclass, field
-from datetime import datetime, timezone
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
 from enum import Enum
-from typing import Any, Dict, List, Optional, Sequence, Tuple
+from typing import Any
 
 from app.core.schemas import ValidationError
 
@@ -29,7 +29,7 @@ class LLMDirection(str, Enum):
     INSUFFICIENT_EVIDENCE = "INSUFFICIENT_EVIDENCE"
 
 
-def _normalize_string_tuple(items: Any, field_name: str) -> Tuple[str, ...]:
+def _normalize_string_tuple(items: Any, field_name: str) -> tuple[str, ...]:
     """Normalize and validate a sequence of strings into an immutable tuple."""
     if items is None:
         return ()
@@ -56,16 +56,16 @@ class LLMContextExtraction:
     into structured entities and macroeconomic/regulatory factors with explicit source references.
     """
 
-    entities: Tuple[str, ...] = field(default_factory=tuple)
-    affected_sectors: Tuple[str, ...] = field(default_factory=tuple)
-    macro_factors: Tuple[str, ...] = field(default_factory=tuple)
-    regulatory_factors: Tuple[str, ...] = field(default_factory=tuple)
+    entities: tuple[str, ...] = field(default_factory=tuple)
+    affected_sectors: tuple[str, ...] = field(default_factory=tuple)
+    macro_factors: tuple[str, ...] = field(default_factory=tuple)
+    regulatory_factors: tuple[str, ...] = field(default_factory=tuple)
     sentiment_tone: str = "NEUTRAL"
-    source_references: Tuple[str, ...] = field(default_factory=tuple)
-    uncertainty_notes: Optional[str] = None
+    source_references: tuple[str, ...] = field(default_factory=tuple)
+    uncertainty_notes: str | None = None
     model_version: str = "gemma3:12b"
-    extracted_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
-    raw_response: Optional[str] = None
+    extracted_at: datetime = field(default_factory=lambda: datetime.now(UTC))
+    raw_response: str | None = None
 
     def __post_init__(self) -> None:
         # Normalize string tuples
@@ -105,7 +105,7 @@ class LLMContextExtraction:
             notes_str = str(self.uncertainty_notes).strip()
             object.__setattr__(self, "uncertainty_notes", notes_str if notes_str else None)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert context extraction record to dictionary."""
         return {
             "entities": list(self.entities),
@@ -133,22 +133,22 @@ class LLMReasoningResult:
     symbol: str
     direction: LLMDirection
     reasoning_summary: str
-    positive_factors: Tuple[str, ...] = field(default_factory=tuple)
-    negative_factors: Tuple[str, ...] = field(default_factory=tuple)
-    downside_risks: Tuple[str, ...] = field(default_factory=tuple)
-    source_references: Tuple[str, ...] = field(default_factory=tuple)
+    positive_factors: tuple[str, ...] = field(default_factory=tuple)
+    negative_factors: tuple[str, ...] = field(default_factory=tuple)
+    downside_risks: tuple[str, ...] = field(default_factory=tuple)
+    source_references: tuple[str, ...] = field(default_factory=tuple)
     confidence_assessment: str = "LOW"
     model_version: str = "gemma3:12b"
-    generated_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+    generated_at: datetime = field(default_factory=lambda: datetime.now(UTC))
     disclaimer: str = NON_PREDICTIVE_QUALITATIVE_DISCLAIMER
-    raw_response: Optional[str] = None
+    raw_response: str | None = None
 
     def __post_init__(self) -> None:
         # Validate symbol
         if not self.symbol or not self.symbol.strip():
             raise ValidationError("symbol cannot be empty")
         clean_sym = self.symbol.strip().upper()
-        if clean_sym.endswith(".NS") or clean_sym.endswith(".BO"):
+        if clean_sym.endswith((".NS", ".BO")):
             clean_sym = clean_sym.rsplit(".", 1)[0]
         object.__setattr__(self, "symbol", clean_sym)
 
@@ -197,7 +197,7 @@ class LLMReasoningResult:
         if not self.disclaimer or not self.disclaimer.strip():
             object.__setattr__(self, "disclaimer", NON_PREDICTIVE_QUALITATIVE_DISCLAIMER)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert reasoning result to dictionary."""
         return {
             "symbol": self.symbol,
@@ -263,15 +263,15 @@ class LLMExplanationResult:
 
     status: LLMExplanationStatus
     summary: str
-    supporting_evidence: Tuple[str, ...] = field(default_factory=tuple)
-    limitations: Tuple[str, ...] = field(default_factory=tuple)
+    supporting_evidence: tuple[str, ...] = field(default_factory=tuple)
+    limitations: tuple[str, ...] = field(default_factory=tuple)
     model: str = "gemma3:12b"
-    generated_at: str = field(default_factory=lambda: datetime.now(timezone.utc).isoformat())
-    symbol: Optional[str] = None
-    direction: Optional[str] = None
-    confidence: Optional[str] = None
+    generated_at: str = field(default_factory=lambda: datetime.now(UTC).isoformat())
+    symbol: str | None = None
+    direction: str | None = None
+    confidence: str | None = None
     disclaimer: str = NON_PREDICTIVE_QUALITATIVE_DISCLAIMER
-    raw_response: Optional[str] = None
+    raw_response: str | None = None
 
     def __post_init__(self) -> None:
         if isinstance(self.status, str):
@@ -305,7 +305,7 @@ class LLMExplanationResult:
 
         if self.symbol:
             clean_sym = str(self.symbol).strip().upper()
-            if clean_sym.endswith(".NS") or clean_sym.endswith(".BO"):
+            if clean_sym.endswith((".NS", ".BO")):
                 clean_sym = clean_sym.rsplit(".", 1)[0]
             object.__setattr__(self, "symbol", clean_sym)
 
@@ -320,7 +320,7 @@ class LLMExplanationResult:
         if not self.disclaimer or not str(self.disclaimer).strip():
             object.__setattr__(self, "disclaimer", NON_PREDICTIVE_QUALITATIVE_DISCLAIMER)
 
-    def to_dict(self) -> Dict[str, Any]:
+    def to_dict(self) -> dict[str, Any]:
         """Convert explanation result to canonical dictionary."""
         return {
             "status": self.status.value,
