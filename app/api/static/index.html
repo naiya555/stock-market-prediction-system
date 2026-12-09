@@ -7,7 +7,7 @@
   <title>Indian Stock Market Analysis & Prediction Platform</title>
   <meta name="description"
     content="Professional Indian stock market analysis platform combining quantitative gradient-boosted ML (XGBoost/LightGBM) with qualitative contextual AI reasoning (Gemma 3 12B) and macroeconomic event tracking.">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261209-stockedge-v1">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261209-charcoal-v1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -41,77 +41,88 @@
         <button type="button" class="btn-sidebar-close" id="btn-close-sidebar" aria-label="Close navigation menu">&times;</button>
       </div>
 
-      <!-- Main Navigation Rail (Preserves canonical tab IDs + logical StockEdge sections) -->
-      <nav class="nav-tabs-bar sidebar-nav" role="tablist" aria-label="Main Application Views">
-        <div class="sidebar-group-label">Research</div>
-        <button class="nav-tab active" id="tab-btn-dashboard" role="tab" aria-selected="true"
-          aria-controls="tab-panel-dashboard" data-view-title="Market Overview">
-          <span class="tab-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round">
-              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
-              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
-              <rect x="14" y="14" width="7" height="7" rx="1"></rect>
-              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
-            </svg>
-          </span>
-          <span class="tab-label">Market Overview</span>
-        </button>
+      <!-- Main Navigation Rail (Preserves canonical tab IDs + valid WAI-ARIA tablist children) -->
+      <nav class="nav-tabs-bar sidebar-nav" aria-label="Main Application Views">
+        <div class="sidebar-group-label" id="nav-group-research">Research</div>
+        <div class="sidebar-tablist" role="tablist" aria-labelledby="nav-group-research">
+          <button type="button" class="nav-tab active" id="tab-btn-dashboard" role="tab" aria-selected="true"
+            aria-controls="tab-panel-dashboard" data-view-title="Market Overview">
+            <span class="tab-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+                <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+                <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+              </svg>
+            </span>
+            <span class="tab-label">Market Overview</span>
+          </button>
 
-        <button type="button" class="nav-tab" id="tab-btn-analytics" role="tab" aria-selected="false"
-          aria-controls="tab-panel-dashboard" data-scroll-target="dashboard-chart-card"
-          data-view-title="Stock Analytics">
-          <span class="tab-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 3v18h18"></path>
-              <path d="m19 9-5 5-4-4-3 3"></path>
-            </svg>
-          </span>
-          <span class="tab-label">Stock Analytics</span>
-        </button>
+          <button type="button" class="nav-tab" id="tab-btn-analytics" role="tab" aria-selected="false"
+            aria-controls="tab-panel-dashboard" data-scroll-target="dashboard-chart-card"
+            data-view-title="Stock Analytics">
+            <span class="tab-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 3v18h18"></path>
+                <path d="m19 9-5 5-4-4-3 3"></path>
+              </svg>
+            </span>
+            <span class="tab-label">Stock Analytics</span>
+          </button>
 
-        <button class="nav-tab" id="tab-btn-predict" role="tab" aria-selected="false" aria-controls="tab-panel-predict"
-          data-view-title="AI Predictions">
-          <span class="tab-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="12" cy="12" r="9"></circle>
-              <circle cx="12" cy="12" r="3"></circle>
-            </svg>
-          </span>
-          <span class="tab-label">AI Predictions</span>
-        </button>
+          <button type="button" class="nav-tab" id="tab-btn-predict" role="tab" aria-selected="false"
+            aria-controls="tab-panel-predict" data-view-title="AI Predictions">
+            <span class="tab-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <circle cx="12" cy="12" r="3"></circle>
+              </svg>
+            </span>
+            <span class="tab-label">AI Predictions</span>
+          </button>
+        </div>
 
-        <div class="sidebar-group-label">Audit &amp; Context</div>
-        <button class="nav-tab" id="tab-btn-history" role="tab" aria-selected="false" aria-controls="tab-panel-history"
-          data-view-title="Prediction History">
-          <span class="tab-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
-              <path d="M3 3v5h5"></path>
-              <path d="M12 7v5l4 2"></path>
-            </svg>
-          </span>
-          <span class="tab-label">Prediction History</span>
-        </button>
+        <div class="sidebar-group-label" id="nav-group-audit">Audit &amp; Context</div>
+        <div class="sidebar-tablist" role="tablist" aria-labelledby="nav-group-audit">
+          <button type="button" class="nav-tab" id="tab-btn-history" role="tab" aria-selected="false"
+            aria-controls="tab-panel-history" data-view-title="Prediction History">
+            <span class="tab-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+                <path d="M3 3v5h5"></path>
+                <path d="M12 7v5l4 2"></path>
+              </svg>
+            </span>
+            <span class="tab-label">Prediction History</span>
+          </button>
 
-        <button class="nav-tab" id="tab-btn-events" role="tab" aria-selected="false" aria-controls="tab-panel-events"
-          data-view-title="Market Events">
-          <span class="tab-icon" aria-hidden="true">
-            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
-              stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 22h16"></path>
-              <path d="M6 18V8"></path>
-              <path d="M10 18V8"></path>
-              <path d="M14 18V8"></path>
-              <path d="M18 18V8"></path>
-              <path d="M3 8l9-5 9 5H3Z"></path>
-            </svg>
-          </span>
-          <span class="tab-label">Market Events</span>
-        </button>
+          <button type="button" class="nav-tab" id="tab-btn-events" role="tab" aria-selected="false"
+            aria-controls="tab-panel-events" data-view-title="Market Events">
+            <span class="tab-icon" aria-hidden="true">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+                stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 22h16"></path>
+                <path d="M6 18V8"></path>
+                <path d="M10 18V8"></path>
+                <path d="M14 18V8"></path>
+                <path d="M18 18V8"></path>
+                <path d="M3 8l9-5 9 5H3Z"></path>
+              </svg>
+            </span>
+            <span class="tab-label">Market Events</span>
+          </button>
+
+          <!-- Secondary / Diagnostic Health Tab (Preserved for backward test compatibility) -->
+          <button type="button" class="nav-tab nav-tab-secondary is-hidden" id="tab-btn-health" role="tab"
+            aria-selected="false" aria-controls="tab-panel-health" data-view-title="System Readiness">
+            <span class="tab-icon" aria-hidden="true"></span>
+            <span class="tab-label">System Readiness</span>
+          </button>
+        </div>
 
         <button type="button" class="nav-tab nav-tab-action" id="nav-btn-assistant" aria-controls="chat-drawer">
           <span class="tab-icon" aria-hidden="true">
@@ -121,13 +132,6 @@
             </svg>
           </span>
           <span class="tab-label">AI Assistant</span>
-        </button>
-
-        <!-- Secondary / Diagnostic Health Tab (Preserved for backward test compatibility) -->
-        <button class="nav-tab nav-tab-secondary is-hidden" id="tab-btn-health" role="tab" aria-selected="false"
-          aria-controls="tab-panel-health" data-view-title="System Readiness">
-          <span class="tab-icon" aria-hidden="true"></span>
-          <span class="tab-label">System Readiness</span>
         </button>
       </nav>
 

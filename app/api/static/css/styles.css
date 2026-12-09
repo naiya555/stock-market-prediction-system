@@ -119,6 +119,7 @@ code, .font-mono {
 .gradient-text {
   background: linear-gradient(135deg, #818cf8 0%, #c084fc 100%);
   -webkit-background-clip: text;
+  background-clip: text;
   -webkit-text-fill-color: transparent;
 }
 
@@ -428,6 +429,7 @@ code, .font-mono {
 }
 
 .form-select {
+  -webkit-appearance: none;
   appearance: none;
   background-image: url("data:image/svg+xml;charset=UTF-8,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2394a3b8' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3e%3cpolyline points='6 9 12 15 18 9'%3e%3c/polyline%3e%3c/svg%3e");
   background-repeat: no-repeat;
@@ -3956,4 +3958,383 @@ code, .font-mono {
 
 .floating-chat-btn {
   z-index: 50;
+}
+
+/* ==========================================================================
+   Refined Charcoal / Grey-Black Financial Theme + White Content Surfaces
+   ========================================================================== */
+:root {
+  --bg-body: #E6E8E9;
+  --bg-surface: #F3F4F4;
+  --bg-card: #FFFFFF;
+  --bg-card-secondary: #F3F4F4;
+  --bg-card-hover: #FAFAFB;
+  --bg-input: #FFFFFF;
+  --bg-subtle: #EAECEE;
+  --border-subtle: #E2E6E8;
+  --border-card: #D5DADD;
+  --border-focus: #252B30;
+  --color-primary: #252B30;
+  --color-primary-light: #343B41;
+  --color-primary-hover: #343B41;
+  --color-primary-glow: rgba(37, 43, 48, 0.16);
+  --color-purple: #343B41;
+  --color-purple-bg: #ECEEEF;
+  --color-info: #485159;
+  --color-info-bg: #ECEEEF;
+  --text-main: #20272D;
+  --text-muted: #68727A;
+  --text-dim: #68727A;
+  --text-inverse: #FFFFFF;
+  --shadow-card: 0 1px 3px rgba(32, 39, 45, 0.06);
+}
+
+/* Charcoal Sidebar Navigation */
+.app-sidebar {
+  background: #252B30;
+  border-right: 1px solid #1C2125;
+  color: #E6E8E9;
+}
+
+.sidebar-header {
+  border-bottom-color: #343B41;
+}
+
+.sidebar-header .logo-symbol {
+  background: #343B41;
+  border: 1px solid #485159;
+  color: #FFFFFF;
+}
+
+.sidebar-header .logo-symbol::after {
+  content: none;
+}
+
+.sidebar-brand-name {
+  color: #FFFFFF;
+}
+
+.sidebar-brand-sub {
+  color: #A4AEB6;
+}
+
+.sidebar-group-label {
+  color: #8F99A2;
+}
+
+.sidebar-tablist {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.sidebar-nav .nav-tab {
+  color: #D0D5DA;
+  border: 1px solid transparent;
+  background: transparent;
+}
+
+.sidebar-nav .nav-tab:hover {
+  background: #343B41;
+  color: #FFFFFF;
+}
+
+.sidebar-nav .nav-tab:focus-visible {
+  outline: 2px solid #FFFFFF;
+  outline-offset: 1px;
+}
+
+.sidebar-nav .nav-tab.active {
+  background: #485159;
+  color: #FFFFFF;
+  border-color: #5C666F;
+  box-shadow: inset 3px 0 0 #FFFFFF;
+}
+
+.sidebar-footer {
+  border-top-color: #343B41;
+}
+
+.sidebar-readiness-link {
+  background: #343B41;
+  border-color: #485159;
+  color: #F3F4F4;
+}
+
+.sidebar-readiness-link:hover,
+.sidebar-readiness-link:focus-visible {
+  background: #485159;
+  border-color: #68727A;
+  color: #FFFFFF;
+  outline: none;
+}
+
+.sidebar-integrity-note {
+  color: #9AA4AC;
+}
+
+/* Coordinated Charcoal Top Bar */
+.workspace-main .app-header {
+  background: #2C3238;
+  border-bottom: 1px solid #1F2429;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  margin: 0 -28px;
+  padding: 13px 28px;
+}
+
+.workspace-main .logo-title {
+  color: #FFFFFF;
+}
+
+.workspace-main .logo-subtitle {
+  color: #B4BCC3;
+}
+
+.workspace-main .header-badge {
+  background: #343B41;
+  border-color: #485159;
+  color: #F3F4F4;
+}
+
+.workspace-main .clock-badge {
+  color: #E6E8E9;
+}
+
+.workspace-main .health-pill:hover {
+  background: #485159;
+  border-color: #68727A;
+}
+
+.workspace-main .app-header .btn-outline {
+  background: #343B41;
+  border-color: #485159;
+  color: #FFFFFF;
+}
+
+.workspace-main .app-header .btn-outline:hover {
+  background: #485159;
+  border-color: #68727A;
+  color: #FFFFFF;
+}
+
+.global-instrument-control {
+  background: #343B41;
+  border-color: #485159;
+}
+
+.global-inst-label {
+  color: #B4BCC3;
+}
+
+.global-inst-select {
+  color: #FFFFFF;
+  background: #343B41;
+}
+
+.global-inst-select option {
+  background: #FFFFFF;
+  color: #20272D;
+}
+
+.btn-sidebar-toggle,
+.btn-sidebar-close {
+  background: #343B41;
+  border-color: #485159;
+  color: #FFFFFF;
+}
+
+.btn-sidebar-toggle:hover,
+.btn-sidebar-close:hover {
+  background: #485159;
+}
+
+/* White Content Surfaces, Cards, Typography & Charcoal Buttons */
+.workspace-main .card,
+.empty-state-card,
+.dep-card,
+.event-card,
+.catalog-card,
+.security-card,
+.health-overview-card {
+  background: #FFFFFF;
+  border-color: #D5DADD;
+  color: #20272D;
+}
+
+.chart-direction-ribbon,
+.comparison-card,
+.routing-summary-box,
+.diagnostics-summary,
+.distinction-item,
+.range-bound,
+.legal-disclaimer-box,
+.llm-summary-box,
+.primary-reason-box,
+.price-strip-cell,
+.data-pair,
+.dash-status-item,
+.form-input,
+.form-select {
+  background: #F3F4F4;
+  border-color: #D5DADD;
+  color: #20272D;
+}
+
+.form-input,
+.form-select {
+  background: #FFFFFF;
+}
+
+.btn-primary,
+.btn-chat-send {
+  background: #252B30;
+  border-color: #252B30;
+  color: #FFFFFF;
+}
+
+.btn-primary:hover:not(:disabled),
+.btn-chat-send:hover:not(:disabled) {
+  background: #343B41;
+  border-color: #343B41;
+  color: #FFFFFF;
+}
+
+.btn-secondary,
+.btn-outline,
+.btn-evidence-toggle {
+  background: #F3F4F4;
+  border: 1px solid #D5DADD;
+  color: #20272D;
+}
+
+.btn-secondary:hover:not(:disabled),
+.btn-outline:hover:not(:disabled),
+.btn-evidence-toggle:hover {
+  background: #E6E8E9;
+  border-color: #485159;
+  color: #20272D;
+}
+
+.btn:focus-visible,
+.chart-pill-btn:focus-visible,
+.btn-chart-control:focus-visible,
+.filter-chip:focus-visible,
+.global-inst-select:focus-visible {
+  outline: 2px solid #252B30;
+  outline-offset: 2px;
+}
+
+.chart-pill-btn,
+.btn-chart-control,
+.filter-chip,
+.chip {
+  background: #F3F4F4;
+  border-color: #D5DADD;
+  color: #20272D;
+}
+
+.chart-pill-btn:hover,
+.btn-chart-control:hover,
+.filter-chip:hover {
+  background: #E6E8E9;
+  border-color: #485159;
+  color: #20272D;
+}
+
+.chart-pill-btn.active,
+.filter-chip.active {
+  background: #252B30;
+  border-color: #252B30;
+  color: #FFFFFF;
+}
+
+.badge-info,
+.badge-purple,
+.philosophy-badge code {
+  background: #ECEEEF;
+  color: #343B41;
+  border-color: #D5DADD;
+}
+
+.chart-numerical-note {
+  background: #F3F4F4;
+  border-color: #D5DADD;
+  color: #343B41;
+}
+
+/* Preserve Light Readable Market Chart Canvas */
+.trend-svg {
+  background: #F8F9FA;
+  border-color: #D5DADD;
+}
+
+.chart-grid-line {
+  stroke: #E2E6E8;
+}
+
+.chart-tooltip-floating {
+  background: #FFFFFF;
+  border-color: #252B30;
+  color: #20272D;
+}
+
+.floating-chat-btn {
+  background: #252B30;
+  border: 1px solid #343B41;
+  color: #FFFFFF;
+}
+
+.floating-chat-btn:hover {
+  background: #343B41;
+}
+
+.chat-header {
+  background: #252B30;
+  color: #FFFFFF;
+  border-bottom: 1px solid #343B41;
+}
+
+.chat-title-text {
+  color: #FFFFFF;
+}
+
+.chat-status-sub {
+  color: #B4BCC3;
+}
+
+.btn-close-drawer {
+  color: #FFFFFF;
+  background: #343B41;
+  border-color: #485159;
+}
+
+.data-table thead th {
+  background: #F3F4F4;
+  color: #343B41;
+  border-bottom-color: #D5DADD;
+}
+
+.data-table tbody td {
+  border-bottom-color: #E6E8E9;
+  color: #20272D;
+}
+
+.app-footer {
+  border-top: 1px solid #D5DADD;
+  color: #68727A;
+}
+
+@media (max-width: 960px) {
+  .workspace-main .app-header {
+    margin: 0 -16px;
+    padding: 12px 16px;
+  }
+}
+
+@media (max-width: 700px) {
+  .workspace-main .app-header {
+    margin: 0 -14px;
+    padding: 10px 14px;
+  }
 }
