@@ -7,7 +7,7 @@
   <title>Indian Stock Market Analysis & Prediction Platform</title>
   <meta name="description"
     content="Professional Indian stock market analysis platform combining quantitative gradient-boosted ML (XGBoost/LightGBM) with qualitative contextual AI reasoning (Gemma 3 12B) and macroeconomic event tracking.">
-  <link rel="stylesheet" href="/static/css/styles.css?v=20261204-chart-v5">
+  <link rel="stylesheet" href="/static/css/styles.css?v=20261209-stockedge-v1">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link
@@ -16,69 +16,183 @@
 </head>
 
 <body>
-  <!-- App Container -->
-  <div class="app-layout">
+  <!-- Mobile Sidebar Backdrop -->
+  <div class="sidebar-backdrop" id="sidebar-backdrop" aria-hidden="true"></div>
 
-    <!-- Header / Navigation Bar -->
-    <header class="app-header">
-      <div class="header-left">
+  <!-- App Container (StockEdge-Inspired Research Workspace) -->
+  <div class="app-layout app-workspace">
+
+    <!-- Persistent Left Sidebar Navigation -->
+    <aside class="app-sidebar" id="app-sidebar" aria-label="Workspace Navigation">
+      <div class="sidebar-header">
         <div class="logo-group">
-          <div class="logo-symbol" aria-hidden="true">📈</div>
-          <div>
-            <h1 class="logo-title">Indian Stock Market <span class="gradient-text">Analysis Platform</span></h1>
-            <p class="logo-subtitle">Market intelligence for informed research</p>
+          <div class="logo-symbol" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="22 7 13.5 15.5 8.5 10.5 2 17"></polyline>
+              <polyline points="16 7 22 7 22 13"></polyline>
+            </svg>
+          </div>
+          <div class="sidebar-brand-text">
+            <span class="sidebar-brand-name">MarketEdge</span>
+            <span class="sidebar-brand-sub">NSE Research Desk</span>
           </div>
         </div>
+        <button type="button" class="btn-sidebar-close" id="btn-close-sidebar" aria-label="Close navigation menu">&times;</button>
       </div>
 
-      <div class="header-right">
-        <!-- Live Market Clock (Asia/Kolkata) -->
-        <div class="header-badge clock-badge" id="market-clock-container" title="Current Indian Standard Time (IST)">
-          <span class="pulse-dot"></span>
-          <span id="market-clock-time">--:--:-- IST</span>
-        </div>
+      <!-- Main Navigation Rail (Preserves canonical tab IDs + logical StockEdge sections) -->
+      <nav class="nav-tabs-bar sidebar-nav" role="tablist" aria-label="Main Application Views">
+        <div class="sidebar-group-label">Research</div>
+        <button class="nav-tab active" id="tab-btn-dashboard" role="tab" aria-selected="true"
+          aria-controls="tab-panel-dashboard" data-view-title="Market Overview">
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="3" width="7" height="7" rx="1"></rect>
+              <rect x="14" y="14" width="7" height="7" rx="1"></rect>
+              <rect x="3" y="14" width="7" height="7" rx="1"></rect>
+            </svg>
+          </span>
+          <span class="tab-label">Market Overview</span>
+        </button>
 
-        <!-- System Health Pill -->
-        <div class="header-badge health-pill" id="health-pill" title="Click to view subsystem readiness diagnostics">
-          <span class="status-indicator status-unknown" id="health-indicator-dot"></span>
-          <span id="health-pill-label">Checking System...</span>
-        </div>
+        <button type="button" class="nav-tab" id="tab-btn-analytics" role="tab" aria-selected="false"
+          aria-controls="tab-panel-dashboard" data-scroll-target="dashboard-chart-card"
+          data-view-title="Stock Analytics">
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 3v18h18"></path>
+              <path d="m19 9-5 5-4-4-3 3"></path>
+            </svg>
+          </span>
+          <span class="tab-label">Stock Analytics</span>
+        </button>
 
-        <!-- Documentation Link -->
-        <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm"
-          id="header-api-docs-btn" title="Open interactive Swagger API documentation">
-          <span>API Docs</span>
-          <span class="icon-external">↗</span>
-        </a>
+        <button class="nav-tab" id="tab-btn-predict" role="tab" aria-selected="false" aria-controls="tab-panel-predict"
+          data-view-title="AI Predictions">
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="9"></circle>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+          </span>
+          <span class="tab-label">AI Predictions</span>
+        </button>
+
+        <div class="sidebar-group-label">Audit &amp; Context</div>
+        <button class="nav-tab" id="tab-btn-history" role="tab" aria-selected="false" aria-controls="tab-panel-history"
+          data-view-title="Prediction History">
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M3 12a9 9 0 1 0 3-6.7L3 8"></path>
+              <path d="M3 3v5h5"></path>
+              <path d="M12 7v5l4 2"></path>
+            </svg>
+          </span>
+          <span class="tab-label">Prediction History</span>
+        </button>
+
+        <button class="nav-tab" id="tab-btn-events" role="tab" aria-selected="false" aria-controls="tab-panel-events"
+          data-view-title="Market Events">
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M4 22h16"></path>
+              <path d="M6 18V8"></path>
+              <path d="M10 18V8"></path>
+              <path d="M14 18V8"></path>
+              <path d="M18 18V8"></path>
+              <path d="M3 8l9-5 9 5H3Z"></path>
+            </svg>
+          </span>
+          <span class="tab-label">Market Events</span>
+        </button>
+
+        <button type="button" class="nav-tab nav-tab-action" id="nav-btn-assistant" aria-controls="chat-drawer">
+          <span class="tab-icon" aria-hidden="true">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"
+              stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+          </span>
+          <span class="tab-label">AI Assistant</span>
+        </button>
+
+        <!-- Secondary / Diagnostic Health Tab (Preserved for backward test compatibility) -->
+        <button class="nav-tab nav-tab-secondary is-hidden" id="tab-btn-health" role="tab" aria-selected="false"
+          aria-controls="tab-panel-health" data-view-title="System Readiness">
+          <span class="tab-icon" aria-hidden="true"></span>
+          <span class="tab-label">System Readiness</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <button type="button" class="sidebar-readiness-link" id="btn-sidebar-health">
+          <span>System Diagnostics</span>
+          <span aria-hidden="true">→</span>
+        </button>
+        <p class="sidebar-integrity-note">Observed market closes · Direction signals only</p>
       </div>
-    </header>
+    </aside>
 
-    <!-- Main Navigation Bar (4 Primary Areas + Hidden Health Tab) -->
-    <nav class="nav-tabs-bar" role="tablist" aria-label="Main Application Views">
-      <button class="nav-tab active" id="tab-btn-dashboard" role="tab" aria-selected="true"
-        aria-controls="tab-panel-dashboard">
-        <span class="tab-icon">📊</span>
-        <span class="tab-label">Dashboard</span>
-      </button>
-      <button class="nav-tab" id="tab-btn-predict" role="tab" aria-selected="false" aria-controls="tab-panel-predict">
-        <span class="tab-icon">🎯</span>
-        <span class="tab-label">Predictions</span>
-      </button>
-      <button class="nav-tab" id="tab-btn-history" role="tab" aria-selected="false" aria-controls="tab-panel-history">
-        <span class="tab-icon">📜</span>
-        <span class="tab-label">History</span>
-      </button>
-      <button class="nav-tab" id="tab-btn-events" role="tab" aria-selected="false" aria-controls="tab-panel-events">
-        <span class="tab-icon">🏛️</span>
-        <span class="tab-label">Market Events</span>
-      </button>
-      <!-- Secondary / Diagnostic Health Tab (Preserved for backward test compatibility) -->
-      <button class="nav-tab nav-tab-secondary is-hidden" id="tab-btn-health" role="tab" aria-selected="false"
-        aria-controls="tab-panel-health">
-        <span class="tab-icon">🩺</span>
-        <span class="tab-label">System Readiness</span>
-      </button>
-    </nav>
+    <!-- Workspace Main Shell -->
+    <div class="workspace-main">
+
+      <!-- Compact Sticky Top Bar -->
+      <header class="app-header">
+        <div class="header-left">
+          <button type="button" class="btn-sidebar-toggle" id="btn-toggle-sidebar" aria-label="Open navigation menu"
+            aria-expanded="false">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round">
+              <line x1="3" y1="6" x2="21" y2="6"></line>
+              <line x1="3" y1="12" x2="21" y2="12"></line>
+              <line x1="3" y1="18" x2="21" y2="18"></line>
+            </svg>
+          </button>
+          <div>
+            <h1 class="logo-title" id="workspace-page-title">Market Overview</h1>
+            <p class="logo-subtitle">Indian Stock Market Prediction System</p>
+          </div>
+        </div>
+
+        <div class="header-right">
+          <!-- Persistent Global Instrument Selector -->
+          <div class="global-instrument-control">
+            <label for="global-instrument-select" class="global-inst-label">Instrument</label>
+            <select id="global-instrument-select" class="global-inst-select" aria-label="Active Instrument">
+              <option value="BHARTIARTL">BHARTIARTL</option>
+              <option value="TCS">TCS</option>
+              <option value="NIFTY_50">NIFTY 50</option>
+              <option value="NIFTY_TELECOMMUNICATIONS">NIFTY TELECOM</option>
+            </select>
+          </div>
+
+          <!-- Live Market Clock (Asia/Kolkata) -->
+          <div class="header-badge clock-badge" id="market-clock-container" title="Current Indian Standard Time (IST)">
+            <span class="pulse-dot"></span>
+            <span id="market-clock-time">--:--:-- IST</span>
+          </div>
+
+          <!-- System Health Pill -->
+          <div class="header-badge health-pill" id="health-pill" title="Click to view subsystem readiness diagnostics">
+            <span class="status-indicator status-unknown" id="health-indicator-dot"></span>
+            <span id="health-pill-label">Checking System...</span>
+          </div>
+
+          <!-- Documentation Link -->
+          <a href="/docs" target="_blank" rel="noopener noreferrer" class="btn btn-outline btn-sm"
+            id="header-api-docs-btn" title="Open interactive Swagger API documentation">
+            <span>API Docs</span>
+            <span class="icon-external">↗</span>
+          </a>
+        </div>
+      </header>
 
     <!-- Main Content Area -->
     <main class="main-content">
@@ -97,7 +211,7 @@
               <div>
                 <span class="sub-header-tag">ACTIVE FOCUS</span>
                 <h2 class="card-title" id="dash-instrument-title">BHARTIARTL (NSE)</h2>
-                <p class="card-subtitle">Bharti Airtel Limited &bull; Telecom Sector</p>
+                <p class="card-subtitle" id="dash-instrument-subtitle">Bharti Airtel Limited &bull; Telecom Sector</p>
               </div>
               <span class="badge badge-success" id="dash-capability-badge">Supported & Ready</span>
             </div>
@@ -190,11 +304,12 @@
 
           <!-- Dashboard Charts & Major Drivers -->
           <div class="dashboard-grid-two">
-            <!-- Price Trend & Forecast Alignment -->
+            <!-- Price Trend & Forecast Alignment (Stock Analytics) -->
             <div class="card" id="dashboard-chart-card">
               <div class="card-header chart-card-header">
                 <div>
-                  <h3 class="card-title" id="dash-chart-title">Interactive Market Chart & Live Forecast</h3>
+                  <span class="sub-header-tag">STOCK ANALYTICS</span>
+                  <h3 class="card-title" id="dash-chart-title">Interactive Market Chart &amp; Live Forecast</h3>
                   <p class="card-subtitle" id="dash-chart-subtitle">Historical market closing prices (~15m delay) &bull;
                     Hover for date, series &amp; price</p>
                 </div>
@@ -256,12 +371,8 @@
               <div class="chart-status-footer">
                 <div class="chart-legend-row" id="chart-legend-row">
                   <span class="legend-item"><span class="legend-line legend-line-actual"></span> Actual Price</span>
-                  <span class="legend-item" id="legend-historical-predictions"><span
-                      class="legend-line legend-line-predicted"></span> Historical AI Probability (dotted orange, 0–100%
-                    scale)</span>
-                  <span class="legend-item" id="legend-historical-direction"><span class="legend-markers-swatch"><span
-                        class="dir-dot-up"></span>/<span class="dir-dot-down"></span></span> Historical AI Direction
-                    (UP/DOWN markers)</span>
+                  <span class="legend-item" id="legend-historical-predictions"><span class="legend-line legend-line-predicted"></span> Historical AI Probability (dotted orange, 0–100% scale)</span>
+                  <span class="legend-item" id="legend-historical-direction"><span class="legend-markers-swatch"><span class="dir-dot-up"></span>/<span class="dir-dot-down"></span></span> Historical AI Direction (UP/DOWN markers)</span>
                   <span class="legend-item is-hidden" id="legend-historical-numerical"><span
                       class="legend-line legend-line-predicted"></span> Historical AI Predicted Price</span>
                   <span class="legend-item" id="legend-latest-direction"><span class="legend-dir-swatch"
@@ -586,11 +697,7 @@
                   <div class="warning-content">
                     <span class="warning-badge">UNCALIBRATED RAW MODEL SCORE</span>
                     <p class="warning-text" id="res-uncalibrated-text">
-                      Reported holdout comparisons did not establish a statistically significant improvement. Raw model
-                      probabilities are uncalibrated and performed worse than the constant 0.50 probability baseline on
-                      the reported holdout Brier-score comparison (candidate Brier 0.2556 vs. reference Brier 0.2500).
-                      Raw model probabilities are uncalibrated and reflect tree leaf frequency or ensemble heuristics.
-                      Do not interpret as calibrated confidence.
+                      Reported holdout comparisons did not establish a statistically significant improvement. Raw model probabilities are uncalibrated and performed worse than the constant 0.50 probability baseline on the reported holdout Brier-score comparison (candidate Brier 0.2556 vs. reference Brier 0.2500). Raw model probabilities are uncalibrated and reflect tree leaf frequency or ensemble heuristics. Do not interpret as calibrated confidence.
                     </p>
                   </div>
                 </div>
@@ -1096,7 +1203,8 @@
         </div>
       </div>
     </footer>
-  </div>
+    </div> <!-- /workspace-main -->
+  </div> <!-- /app-layout -->
 
   <!-- ===================================================================== -->
   <!-- PERSISTENT CHAT ASSISTANT DRAWER & FLOATING DOCK                      -->
@@ -1163,7 +1271,7 @@
   </aside>
 
   <!-- JavaScript Entry Point -->
-  <script src="/static/js/app.js?v=20261204-chart-v5"></script>
+  <script src="/static/js/app.js?v=20261209-stockedge-v2"></script>
 </body>
 
 </html>

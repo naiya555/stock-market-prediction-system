@@ -349,13 +349,42 @@
   // Tab Controller
   // -------------------------------------------------------------------------
   function initNavigationTabs() {
+    const sidebar = document.getElementById('app-sidebar');
+    const backdrop = document.getElementById('sidebar-backdrop');
+    const toggleBtn = document.getElementById('btn-toggle-sidebar');
+    const closeBtn = document.getElementById('btn-close-sidebar');
+    const pageTitleEl = document.getElementById('workspace-page-title');
+
+    function setSidebarOpen(isOpen) {
+      if (sidebar) sidebar.classList.toggle('open', isOpen);
+      if (backdrop) backdrop.classList.toggle('open', isOpen);
+      if (toggleBtn) toggleBtn.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+
+    if (toggleBtn) {
+      toggleBtn.addEventListener('click', () => {
+        const nextOpen = !(sidebar && sidebar.classList.contains('open'));
+        setSidebarOpen(nextOpen);
+      });
+    }
+    if (closeBtn) closeBtn.addEventListener('click', () => setSidebarOpen(false));
+    if (backdrop) backdrop.addEventListener('click', () => setSidebarOpen(false));
+
     const tabs = document.querySelectorAll('.nav-tab');
     tabs.forEach((tab) => {
+      if (tab.id === 'nav-btn-assistant') {
+        tab.addEventListener('click', () => {
+          setSidebarOpen(false);
+          openChatDrawer();
+        });
+        return;
+      }
+
       tab.addEventListener('click', () => {
         const targetId = tab.getAttribute('aria-controls');
         if (!targetId) return;
 
-        // Switch active tab button
+        // Switch active nav button
         tabs.forEach((t) => {
           t.classList.remove('active');
           t.setAttribute('aria-selected', 'false');
@@ -368,9 +397,27 @@
         const activePanel = document.getElementById(targetId);
         if (activePanel) activePanel.classList.add('active');
 
-        // Trigger on-demand data loads
+        const viewTitle = tab.getAttribute('data-view-title');
+        if (pageTitleEl && viewTitle) {
+          pageTitleEl.textContent = viewTitle;
+        }
+        AppState.activeTab = targetId.replace('tab-panel-', '');
+        setSidebarOpen(false);
+
+        const scrollTargetId = tab.getAttribute('data-scroll-target');
         if (targetId === 'tab-panel-dashboard') {
-          loadDashboard();
+          if (scrollTargetId) {
+            if (!ChartState.data || ChartState.data.symbol !== ChartState.activeSymbol) {
+              loadDashboard();
+            }
+            const targetEl = document.getElementById(scrollTargetId);
+            if (targetEl) {
+              targetEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
+            }
+          } else {
+            loadDashboard();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+          }
         } else if (targetId === 'tab-panel-history') {
           loadHistory();
         } else if (targetId === 'tab-panel-events') {
@@ -381,10 +428,17 @@
       });
     });
 
-    // Make health pill clickable to jump directly to Health tab
+    // Make health pill & sidebar diagnostic shortcut jump directly to Health tab
     const healthPill = document.getElementById('health-pill');
     if (healthPill) {
       healthPill.addEventListener('click', () => {
+        const healthTabBtn = document.getElementById('tab-btn-health');
+        if (healthTabBtn) healthTabBtn.click();
+      });
+    }
+    const sidebarHealthBtn = document.getElementById('btn-sidebar-health');
+    if (sidebarHealthBtn) {
+      sidebarHealthBtn.addEventListener('click', () => {
         const healthTabBtn = document.getElementById('tab-btn-health');
         if (healthTabBtn) healthTabBtn.click();
       });
@@ -428,16 +482,77 @@
     activeController: null,
   };
 
+  const INSTRUMENT_DISPLAY_META = {
+    BHARTIARTL: { label: 'BHARTIARTL (NSE)', subtitle: 'Bharti Airtel Limited • Telecom Sector' },
+    TCS: { label: 'TCS (NSE)', subtitle: 'Tata Consultancy Services • IT Services' },
+    NIFTY_50: { label: 'NIFTY 50 (NSE)', subtitle: 'NIFTY 50 • Broad Market Benchmark Index' },
+    NIFTY_TELECOMMUNICATIONS: { label: 'NIFTY TELECOM (NSE)', subtitle: 'Nifty Telecommunications • Sectoral Index' },
+  };
+
+  function syncInstrumentContext(symbol) {
+    if (!symbol) return;
+    ChartState.activeSymbol = symbol;
+
+    const globalSelect = document.getElementById('global-instrument-select');
+    if (globalSelect && globalSelect.value !== symbol) {
+      globalSelect.value = symbol;
+    }
+
+    const instPills = document.querySelectorAll('#chart-instrument-pills .chart-pill-btn');
+    instPills.forEach((b) => {
+      b.classList.toggle('active', b.getAttribute('data-symbol') === symbol);
+    });
+
+    const titleEl = document.getElementById('dash-instrument-title');
+    const subtitleEl = document.getElementById('dash-instrument-subtitle');
+    const capBadgeEl = document.getElementById('dash-capability-badge');
+    const catalogMatch = (AppState.catalog || []).find((c) => c.symbol === symbol);
+    const fallbackMeta = INSTRUMENT_DISPLAY_META[symbol] || { label: `${symbol} (NSE)`, subtitle: 'Tracked NSE Instrument' };
+
+    if (titleEl) titleEl.textContent = fallbackMeta.label;
+    if (subtitleEl) {
+      subtitleEl.textContent = catalogMatch
+        ? `${catalogMatch.name} • ${catalogMatch.instrument_type === 'INDEX' ? 'NSE Index' : 'NSE Equity'}`
+        : fallbackMeta.subtitle;
+    }
+    if (capBadgeEl && catalogMatch) {
+      const ready = catalogMatch.capability_status === 'SUPPORTED_AND_READY' || catalogMatch.status === 'SUPPORTED';
+      capBadgeEl.textContent = ready ? 'Supported & Ready' : (catalogMatch.capability_status || catalogMatch.status);
+      capBadgeEl.className = ready ? 'badge badge-success' : 'badge badge-warning';
+    }
+
+    const symbolInput = document.getElementById('symbol-input');
+    if (symbolInput && !symbolInput.value.trim()) {
+      symbolInput.value = symbol;
+    }
+  }
+
   function initInteractiveChart() {
+    // Persistent top-bar instrument selector
+    const globalSelect = document.getElementById('global-instrument-select');
+    if (globalSelect) {
+      globalSelect.addEventListener('change', () => {
+        const sym = globalSelect.value;
+        if (!sym) return;
+        syncInstrumentContext(sym);
+        const symbolInput = document.getElementById('symbol-input');
+        if (symbolInput) {
+          clearStalePredictionIfSymbolChanged(sym);
+          symbolInput.value = sym;
+        }
+        loadDashboardSnapshotForSymbol(sym);
+        loadInteractiveChart();
+      });
+    }
+
     // Instrument selector pills
     const instPills = document.querySelectorAll('#chart-instrument-pills .chart-pill-btn');
     instPills.forEach((btn) => {
       btn.addEventListener('click', () => {
         const sym = btn.getAttribute('data-symbol');
         if (!sym) return;
-        ChartState.activeSymbol = sym;
-        instPills.forEach((b) => b.classList.remove('active'));
-        btn.classList.add('active');
+        syncInstrumentContext(sym);
+        loadDashboardSnapshotForSymbol(sym);
         loadInteractiveChart();
       });
     });
@@ -506,6 +621,13 @@
       const chartData = await ApiService.fetchChartData(requestedSymbol, ChartState.activeRange, controller.signal);
       if (reqSeq !== ChartState.requestSeq || controller.signal.aborted) return;
       ChartState.data = chartData;
+      if (chartData.forecast_point && chartData.data_points && chartData.data_points.length > 0) {
+        updateDashboardSnapshot({
+          predicted_direction: chartData.forecast_point.direction,
+          probability_up: chartData.forecast_point.probability_up,
+          quote_context: { last_price: chartData.data_points[chartData.data_points.length - 1].close },
+        });
+      }
       renderInteractiveChart();
       try {
         const cachedPrediction = ChartState.predictionCache[requestedSymbol];
@@ -521,6 +643,9 @@
       }
       if (reqSeq === ChartState.requestSeq) {
         renderInteractiveChart();
+        if (ChartState.prediction && ChartState.prediction.symbol === requestedSymbol) {
+          updateDashboardSnapshot(ChartState.prediction);
+        }
       }
     } catch (e) {
       if (e && e.name === 'AbortError') return;
@@ -1166,11 +1291,13 @@
     const btnAnalyze = document.getElementById('dash-btn-analyze');
     if (btnAnalyze) {
       btnAnalyze.addEventListener('click', () => {
+        const activeSym = ChartState.activeSymbol || 'BHARTIARTL';
         const tabPredict = document.getElementById('tab-btn-predict');
         if (tabPredict) tabPredict.click();
         const input = document.getElementById('symbol-input');
         if (input) {
-          input.value = 'BHARTIARTL';
+          clearStalePredictionIfSymbolChanged(activeSym);
+          input.value = activeSym;
           input.focus();
         }
       });
@@ -1179,7 +1306,8 @@
     const btnAskAi = document.getElementById('dash-btn-ask-ai');
     if (btnAskAi) {
       btnAskAi.addEventListener('click', () => {
-        openChatDrawer('What is the current technical momentum and fundamental outlook for BHARTIARTL?');
+        const activeSym = ChartState.activeSymbol || 'BHARTIARTL';
+        openChatDrawer(`What is the current technical momentum and fundamental outlook for ${activeSym}?`);
       });
     }
 
@@ -1196,18 +1324,23 @@
     }
   }
 
-  async function loadDashboard() {
-    renderDashboardCatalog();
-    loadInteractiveChart();
-
+  async function loadDashboardSnapshotForSymbol(symbol) {
     try {
-      const hist = await ApiService.fetchHistory({ symbol: 'BHARTIARTL', limit: 1 });
-      if (hist && hist.items && hist.items.length > 0) {
+      const hist = await ApiService.fetchHistory({ symbol: symbol || 'BHARTIARTL', limit: 1 });
+      if (hist && hist.items && hist.items.length > 0 && ChartState.activeSymbol === (symbol || 'BHARTIARTL')) {
         updateDashboardSnapshot(hist.items[0]);
       }
     } catch (e) {
       console.warn('Could not fetch latest history snapshot for dashboard:', e);
     }
+  }
+
+  async function loadDashboard() {
+    const activeSym = ChartState.activeSymbol || 'BHARTIARTL';
+    syncInstrumentContext(activeSym);
+    renderDashboardCatalog();
+    loadInteractiveChart();
+    loadDashboardSnapshotForSymbol(activeSym);
   }
 
   function renderDashboardCatalog() {
@@ -1285,10 +1418,13 @@
       modelBadge.textContent = pred.model_name.toUpperCase();
     }
 
-    if (pred.raw_result && pred.raw_result.quote_context) {
-      const qc = pred.raw_result.quote_context;
-      if (priceEl && typeof qc.last_price === 'number') {
+    const qc = (pred.raw_result && pred.raw_result.quote_context) || pred.quote_context;
+    if (priceEl) {
+      if (qc && typeof qc.last_price === 'number') {
         priceEl.textContent = formatPriceINR(qc.last_price);
+      } else if (ChartState.data && ChartState.data.data_points && ChartState.data.data_points.length > 0) {
+        const pts = ChartState.data.data_points;
+        priceEl.textContent = formatPriceINR(pts[pts.length - 1].close);
       }
     }
 
@@ -1313,10 +1449,13 @@
       if (probDownVal) probDownVal.textContent = `${(pDown * 100).toFixed(1)}%`;
     }
 
-    if (pred.raw_result && pred.raw_result.ensemble && pred.raw_result.ensemble.target_range) {
-      const tr = pred.raw_result.ensemble.target_range;
-      if (rangeBand && typeof tr.lower_bound === 'number' && typeof tr.upper_bound === 'number') {
-        rangeBand.textContent = `${formatPriceINR(tr.lower_bound)} — ${formatPriceINR(tr.upper_bound)}`;
+    const targetRange = (pred.raw_result && pred.raw_result.ensemble && pred.raw_result.ensemble.target_range)
+      || (pred.ensemble && pred.ensemble.target_range);
+    if (rangeBand) {
+      if (targetRange && typeof targetRange.lower_bound === 'number' && typeof targetRange.upper_bound === 'number') {
+        rangeBand.textContent = `${formatPriceINR(targetRange.lower_bound)} — ${formatPriceINR(targetRange.upper_bound)}`;
+      } else {
+        rangeBand.textContent = 'Unavailable (Direction only)';
       }
     }
   }
