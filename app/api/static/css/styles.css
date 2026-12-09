@@ -4338,3 +4338,23 @@ code, .font-mono {
     padding: 10px 14px;
   }
 }
+
+.prediction-warning-note {
+  margin-top: 10px;
+  padding: 8px 10px;
+  background: #F3F4F4;
+  border-left: 3px solid #B45309;
+  border-radius: 4px;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: #20272D;
+  line-height: 1.4;
+}
+
+.legal-disclaimer-banner {
+  border-left: 4px solid #343B41;
+}
+
+.mt-8px {
+  margin-top: 8px;
+}

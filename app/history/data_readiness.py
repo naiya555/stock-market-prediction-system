@@ -101,10 +101,20 @@ def audit_repository_data_readiness(
             con = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True)
             cur = con.cursor()
             table_names = [r[0] for r in cur.execute("SELECT name FROM sqlite_master WHERE type='table'").fetchall()]
+            table_count_queries = {
+                "stocks": 'SELECT COUNT(*) FROM "stocks"',
+                "model_versions": 'SELECT COUNT(*) FROM "model_versions"',
+                "predictions": 'SELECT COUNT(*) FROM "predictions"',
+                "actuals": 'SELECT COUNT(*) FROM "actuals"',
+                "model_releases": 'SELECT COUNT(*) FROM "model_releases"',
+                "sqlite_sequence": 'SELECT COUNT(*) FROM "sqlite_sequence"',
+            }
             total_db_rows = 0
             for tbl in table_names:
-                cnt = cur.execute(f"SELECT COUNT(*) FROM {tbl}").fetchone()[0]
-                total_db_rows += cnt
+                count_sql = table_count_queries.get(tbl)
+                if count_sql is not None:
+                    cnt = cur.execute(count_sql).fetchone()[0]
+                    total_db_rows += cnt
 
             inventory.append(
                 DatasetInventoryItem(

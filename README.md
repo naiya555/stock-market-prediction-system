@@ -1,337 +1,310 @@
 # Indian Stock Market Prediction System
 
-> **Status:** Ongoing Project — Day 34: Interactive Stock Prediction Web UI (Phase 13 Complete)<br/>
-> **Development Philosophy:** `PREDICT → EXPLAIN → VERIFY → EVALUATE → IMPROVE`
+> **Version:** `1.6.0` (Release Audit Candidate `v1.0`)<br>
+> **Architecture:** FastAPI + Static HTML/CSS/Vanilla JS + SQLite + XGBoost / LightGBM + Local Ollama (`gemma3:12b`)<br>
+> **Philosophy:** `PREDICT → EXPLAIN → VERIFY → EVALUATE → IMPROVE`
 
 ---
 
-## 1. Project Objective
+## Financial & Educational Disclaimer
 
-The Indian Stock Market Prediction System is an end-to-end, multi-agent AI and machine-learning platform designed to predict, explain, and evaluate stock movements in the Indian equity markets (NSE/BSE).
+**This platform is for educational and informational purposes only. It does not provide investment advice, financial advice, or recommendations to buy or sell securities. AI-generated predictions are estimates based on available data and may be inaccurate. Past performance does not guarantee future results. Always conduct your own research and consult a qualified financial professional before making investment decisions.**
 
-The core philosophy of this project is strict integrity and continuous verification:
+> *Short Prediction Warning:* AI predictions are directional estimates, not guaranteed outcomes. Not financial advice. For educational purposes only.
+
+---
+
+## 1. Project Overview
+
+The **Indian Stock Market Prediction System** is a local-first research and decision-support web platform for analyzing Indian equities and NSE benchmark indices. It combines quantitative machine-learning direction classifiers (`XGBoost` and `LightGBM`), domain technical indicators, live financial news/macro event feeds, optional contextual reasoning via local Ollama (`gemma3:12b`), and an immutable SQLite audit log for recording forecasts before market outcomes occur.
+
+Key chart and prediction integrity boundaries:
+- **Actual Price:** Historical daily closing prices (left `₹` axis) from verified market-data adapters.
+- **Historical AI Probability:** Logged out-of-sample model probabilities plotted strictly on a separate `0–100%` secondary axis (never converted into artificial stock prices).
+- **Historical AI Direction:** Logged `UP` / `DOWN` markers aligned to target trading sessions, with realized outcome comparisons when verified.
+- **Latest AI Direction Forecast:** Next-session directional signal (`UP` / `DOWN`) and probability from the instrument-specific classifier.
+- **Numerical Price Forecast:** Explicitly shown as `Unavailable` — no validated numerical price-regression model has beaten the previous-close baseline.
+
+---
+
+## 2. Features
+
+- **Market Overview:** Active instrument snapshot, directional outlook card, 1-session ATR-14 volatility band, interactive two-scale market chart (`5D`, `1M`, `6M`), top drivers/risks, and tracked instrument directory.
+- **Stock Analytics & Interactive Chart:** Clean SVG price + historical AI probability/direction chart with hover tooltips, range filters, and explicit separation of price levels vs probabilities.
+- **AI Predictions:** Instrument-specific model routing (`ensemble`, `xgboost`, `lightgbm`), optional collapsible weight/lookback overrides, quantitative feature rationale, evidence breakdown, and explicit numerical-forecast boundary notices.
+- **Prediction History:** Paginated SQLite-backed immutable audit trail (`predictions` and `actuals` tables protected by SQLite triggers) with symbol/model filtering.
+- **Market Events:** Official RBI monetary/press RSS notices, SEBI regulatory circular feeds, and external macro series (`USD/INR`, Brent crude, S&P 500) aligned cleanly to NSE trading sessions.
+- **AI Assistant & System Readiness:** Slide-over conversational assistant powered by local Ollama (`gemma3:12b`, with explicit graceful fallback when offline) plus `/api/health` readiness checks.
+
+---
+
+## 3. Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| **Backend API** | Python `3.11+` (tested on `3.14`), FastAPI, Uvicorn, Pydantic |
+| **Frontend UI** | Vanilla HTML5, CSS3, ES6 JavaScript (zero Node.js / npm build step) |
+| **ML & Quantitative Analysis** | XGBoost, LightGBM, Pandas, NumPy, SciPy, Matplotlib |
+| **Database** | SQLite (WAL mode, foreign keys, `UPDATE`/`DELETE` immutability triggers) |
+| **Market & Event Feeds** | `yfinance`, `httpx`, `beautifulsoup4`, `lxml`, standard-library `urllib` |
+| **Local LLM & Optional NLP** | Local Ollama REST API (`gemma3:12b`); optional `ProsusAI/finbert` lazy adapter |
+| **Quality & Testing** | Pytest, Ruff |
+
+---
+
+## 4. Architecture Overview
+
+1. **Instrument Registry & Routing (`app/market/instruments.py`, `app/prediction/service.py`):**
+   - Strictly isolates equities (`BHARTIARTL`, `TCS`, `RELIANCE`) from benchmark indices (`NIFTY_50`, `NIFTY_TELECOMMUNICATIONS`).
+   - Refuses cross-instrument model substitution; missing model weights fail closed as blocked/unavailable (`MODEL_UNAVAILABLE`).
+2. **Data Acquisition & Cleaning (`app/market/`):**
+   - Fetches historical bars (`YFinanceProvider` / `NiftyIndicesProvider`), normalizes timestamps to `Asia/Kolkata`, validates OHLC geometry, deduplicates, and rejects invalid records without blind interpolation.
+3. **Feature Engineering & Zero-Leakage Isolation (`app/training/feature_matrix.py`, `app/prediction/target.py`):**
+   - Computes 37 technical/candlestick/trend features for equities & `NIFTY_50` (20 index-compatible features without OHLC/volume fabrication for `NIFTY_TELECOMMUNICATIONS`).
+   - Enforces explicit guardrails rejecting any target/future columns from entering model feature matrices.
+4. **Ensemble & Contextual LLM (`app/prediction/ensemble.py`, `app/llm/client.py`):**
+   - Weighted synthesis of calibrated/documented ML outputs and qualitative LLM context (`gemma3:12b`), falling back transparently to `100%` quantitative ML when Ollama is offline or context is unavailable.
+5. **Immutable Persistence (`app/database/`):**
+   - Logs predictions prior to realized outcomes with SQLite triggers preventing updates/deletes on `predictions` and `actuals`.
+
+---
+
+## 5. Repository Structure
+
+```text
+Share_market_predictor/
+├── app/
+│   ├── api/                 # FastAPI app factory, Pydantic schemas, routes, static UI
+│   │   ├── routes/          # predict, history, events, feedback, chat, health
+│   │   └── static/          # index.html, css/styles.css, js/app.js
+│   ├── core/                # Settings (.env), logging, canonical schemas
+│   ├── database/            # SQLite schema, connection manager, PredictionRepository
+│   ├── evaluation/          # Readiness & evaluation helpers
+│   ├── events/              # RBI, SEBI, external macro providers & NSE session aligner
+│   ├── history/             # Outcome verifier, evaluator, data readiness audit
+│   ├── llm/                 # Ollama client, prompt sandboxing, mock client
+│   ├── market/              # Instruments, providers, cleaner, indicators, trend, visualizer
+│   ├── news/                # Financial RSS news ingestion, cleaner, lazy FinBERT module
+│   ├── nlp/                 # NLP exports
+│   ├── prediction/          # Target formulation, PredictionService, Ensemble layer
+│   └── training/            # Feature matrix, XGBoost/LightGBM, baselines, walk-forward CV
+├── data/                    # Runtime SQLite DB & gitkept data folders (DB ignored in Git)
+├── docs/                    # Architecture, data sources, decisions, runbook, roadmap
+├── models/                  # Trained XGBoost/LightGBM artifacts & JSON metadata (gitignored)
+├── research/                # Dataset verification & regression readiness research reports
+├── scripts/                 # CLI audits, training, staging, and browser verification tools
+├── tests/                   # Automated unit and integration test suite
+├── .env.example             # Safe development environment template
+├── .env.production.example  # Safe production HTTPS/CORS environment template
+├── main.py                  # Environment & setup validation entrypoint
+├── requirements.txt         # Runtime & test Python package constraints
+└── VERSION                  # Current application version (1.6.0)
 ```
-PREDICT ➔ EXPLAIN ➔ VERIFY ➔ EVALUATE ➔ IMPROVE
-```
-- **Predict:** Generate independent quantitative and contextual predictions.
-- **Explain:** Ground predictions with concrete factor attributions and news/event drivers (no unverified post-hoc narratives).
-- **Verify:** Record predictions immutably before the market outcome occurs, then capture actual market performance.
-- **Evaluate:** Systematically assess directional accuracy, price error (MAE/RMSE), and probability calibration.
-- **Improve:** Use verified out-of-sample findings for controlled, versioned model retraining.
 
 ---
 
-## 2. Long-Term Architecture & Workflow
-
-When fully developed, the end-user workflow will operate as follows:
-
-1. **User Interaction:** Select an Indian ticker (e.g., `RELIANCE`, `TCS`, `INFY`) and request a prediction.
-2. **Data Orchestration:** Historical OHLCV, technical indicators, candlestick features, trend structure, current live movement, market breadth, and sector/NIFTY context are retrieved.
-3. **Information Pipelines:** Real-time financial news and macroeconomic/regulatory events are collected, deduplicated, and timestamp-indexed.
-4. **Independent Model Evaluation:**
-   - **Numerical ML:** Gradient-boosted time-series models (XGBoost / LightGBM) compute expected price movement and directional probability.
-   - **Financial NLP:** FinBERT processes extracted financial news to compute structured sentiment features.
-   - **Contextual LLM:** An LLM performs structured context analysis and produces an independent prediction with rationale and risk factors.
-5. **Ensemble & Synthesis Layer:** Combines numerical ML and LLM predictions transparently, retaining independent scores.
-6. **Immutable Output:** Outputs direction (`UP` / `DOWN` / `SIDEWAYS`), target range in ₹ and %, confidence score, key factors, and downside risks.
-7. **Storage & Verification:** The prediction is logged to a relational database with strict timestamps. Once market outcomes materialize, actual prices are recorded and prediction error is calculated without ever mutating original prediction records.
-
----
-
-## 3. Major Components
-
-- **`app/api/`**: FastAPI REST API endpoints, Pydantic schemas, dependency injection, exception handlers, and static web dashboard (`app/api/static/`).
-- **`app/core/`**: Centralized configuration (`config.py`), logging foundation (`logging_config.py`), and canonical schema contracts (`schemas.py`).
-- **`app/database/`**: Relational database persistence (SQLite schema, WAL mode, foreign keys, immutability triggers, and PredictionRepository).
-- **`app/events/`**: Macroeconomic, regulatory, and external market event ingestion, session alignment, and impact analysis (`providers/`, `schemas.py`, `cleaner.py`, `calendar.py`, `aligner.py`, `impact.py`).
-- **`app/llm/`**: Contextual LLM integration layer (Role A structured context extraction, Role B qualitative reasoning, anti-injection prompt sandboxing, standard library Ollama client, and Mock client).
-- **`app/market/`**: Market data acquisition, cleaning, technical feature engineering (returns, volatility, moving averages, RSI, MACD, Bollinger Bands, ATR, ROC, candlestick features), trend engine (swing points, market structure, trend classification), market breadth and benchmark relative performance (`benchmark.py`), pipeline orchestration, and visualization.
-- **`app/news/`**: Financial news ingestion (`providers/base.py`, `providers/rss_provider.py`), typed article schemas (`schemas.py`), deduplication, point-in-time filtering (`cleaner.py`), and FinBERT sentiment scoring foundation (`sentiment.py`).
-- **`app/nlp/`**: FinBERT sentiment scoring foundation and textual analysis (`app/nlp/__init__.py`).
-- **`app/prediction/`**: Target formulation (`target.py`), directional prediction service (`service.py`), inference contract (`contract.py`), and multi-agent ensemble synthesis layer (`ensemble.py`).
-- **`app/training/`**: Walk-forward validation, dataset splits without temporal leakage, baseline benchmark comparison suite, XGBoost and LightGBM models, model error analysis, feature usefulness audit, and controlled retraining.
-- **`app/history/`**: Prediction audit logs, outcome verification engine (`verifier.py`), evaluation service (`evaluator.py`), and accuracy tracking.
-
----
-
-## 4. Current Status: Day 34 (Interactive Stock Prediction Web UI)
-
-Day 34 completes Phase 13: Web Application & API Layer. It provides a clean, modern, responsive web dashboard (`app/api/static/`) consuming the Day 33 FastAPI REST API foundation.
-
-The dashboard features:
-- **Prediction Engine**: Stock ticker search with input validation, popular Indian equity quick-chips (`RELIANCE`, `TCS`, `INFY`, `HDFCBANK`, `ICICIBANK`, `BHARTIARTL`, `SBIN`), model selector, and collapsible advanced options (custom ensemble weights, lookback window, staleness tolerance, and SQLite persistence toggle).
-- **Financial Analysis Cards**: Clean visual separation of quantitative ML metrics from qualitative LLM contextual reasoning, consensus agreement / divergence status banner, volatility price bounds ($Close \pm ATR$), and research compliance disclosures.
-- **Prediction Audit History**: Tabular review of immutable predictions with pagination, symbol/model filters, and real-time display of verified market outcomes.
-- **Macro & Regulatory Events**: Live feed of official RBI monetary policy circulars and SEBI regulatory circulars with category filters.
-- **System Readiness**: Real-time diagnostic cards querying `/api/health` for database connectivity, model registry readiness, and local LLM runtime.
-- **Zero Framework Bloat**: Pure Vanilla HTML5, CSS3, and JavaScript (zero npm/node build steps or external JavaScript dependencies).
-
-### Running the Web Application
-
-Launch the local development server:
-```powershell
-python -m uvicorn app.api.app:app --host 127.0.0.1 --port 8000 --reload
-```
-
-Open in your browser:
-- **Interactive Web UI Dashboard:** [http://127.0.0.1:8000/ui](http://127.0.0.1:8000/ui) (or [http://127.0.0.1:8000/](http://127.0.0.1:8000/))
-- **Interactive API Documentation:** [http://127.0.0.1:8000/docs](http://127.0.0.1:8000/docs)
-- **Alternative API Docs (ReDoc):** [http://127.0.0.1:8000/redoc](http://127.0.0.1:8000/redoc)
-
-All endpoints and UI interactions are verified through 485 automated offline unit tests and `scripts/verify_day34.py`.
-
-### Current Features
-- Defined 16-phase long-term project roadmap and architecture documentation.
-- Centralized, environment-driven configuration layer (`app/core/config.py`) with safe non-secret defaults.
-- Structured application logging system (`app/core/logging_config.py`) with configurable log levels.
-- Canonical market-data contracts (`MarketOHLCV`, `MarketQuote`, `DataSourceMetadata` in `app/core/schemas.py`) enforcing point-in-time timestamps and structural bounds.
-- Market-data module package (`app/market/` and `app/market/providers/`).
-- Historical provider abstraction (`BaseMarketDataProvider`) and concrete `YFinanceProvider` for Indian cash equities.
-- Data cleaning pipeline (`clean_market_data` in `app/market/cleaner.py`):
-  - Missing-value detection with quarantine/rejection policy (zero blind interpolation).
-  - Deterministic duplicate resolution (identical duplicates collapsed; conflicting duplicates quarantined).
-  - Physical OHLCV candle validation (positive prices, non-negative volume, strict wick geometry).
-  - Timezone normalization to `Asia/Kolkata` with calendar session date preservation.
-  - Chronological ascending sorting by `(symbol, timestamp)`.
-  - Comprehensive audit summary metrics (`CleaningSummary`).
-- Returns and Volatility feature engine (`app/market/returns.py`):
-  - Daily simple percentage return calculation ($R_t = P_t / P_{t-1} - 1$) with explicit `None` for unavailable initial observation.
-  - Multi-session rolling return calculations (3-session and 5-session default windows) with strict point-in-time boundaries (zero lookahead leakage).
-  - Sample standard deviation ($ddof=1$) calculation using built-in standard library mathematics.
-  - Rolling realized volatility metrics: raw daily return standard deviation and annualized volatility scaled by $\sqrt{252}$ (252 trading sessions per year in Indian markets).
-  - Machine-readable feature container (`ReturnFeatures`) with `.to_dict()` serialization and type-safe convenience properties.
-  - Safe zero/negative previous price handling (division-by-zero protection returning `None` rather than generating `inf` or crashing).
-  - Multi-symbol grouping with isolated per-ticker chronological sorting.
-- Technical Indicators & Momentum Engine (`app/market/indicators.py`):
-  - Simple Moving Average (`calculate_sma`) with configurable session windows (default 5 and 10 sessions).
-  - Exponential Moving Average (`calculate_ema`) with recursive smoothing factor $\alpha = \frac{2}{W + 1}$ and `allow_negative` parameter for oscillator series.
-  - Relative Strength Index (`calculate_rsi`) using Wilder's smoothing method ($\alpha = 1 / W$) with configurable periods (standard 14-session default).
-  - Moving Average Convergence Divergence (`calculate_macd`):
-    - Fast EMA period: 12 default ($EMA_{12}$); Slow EMA period: 26 default ($EMA_{26}$); Signal EMA period: 9 default ($EMA_9$).
-    - MACD Line, Signal Line, and MACD Histogram with 3-tuple sequence unpacking and dedicated `MACDSeries` container.
-  - Bollinger Bands (`calculate_bollinger_bands`):
-    - Default window: 20 sessions; multiplier: 2.0; population standard deviation (`ddof=0`).
-    - Middle Band, Upper Band, Lower Band, Band Width, and %B with 5-tuple sequence unpacking and `BollingerBandsSeries` container.
-  - Average True Range (`calculate_atr` & `calculate_true_range`):
-    - True Range: $\max(High_t - Low_t, |High_t - Close_{t-1}|, |Low_t - Close_{t-1}|)$. First session policy uses $High_0 - Low_0$.
-    - Wilder's smoothing recurrence: initial ATR seeded with arithmetic mean of first 14 TR values ($t=13$), followed by $ATR_t = ((period - 1) \times ATR_{t-1} + TR_t) / period$.
-  - Rate of Change (`calculate_roc`):
-    - Formula: $ROC_t = ((Close_t / Close_{t-n}) - 1) \times 100$. Default 10 sessions.
-- Candlestick Feature Engine (`app/market/candlestick.py`):
-  - Signed Body: $Close - Open$.
-  - Absolute Body: $|Close - Open|$.
-  - Candle Range: $High - Low$.
-  - Upper Wick: $High - \max(Open, Close)$.
-  - Lower Wick: $\min(Open, Close) - Low$.
-  - Body-to-Range Ratio: $|Close - Open| / (High - Low)$, when $Range > 0$ (else `None`).
-  - Upper-Wick-to-Range Ratio: $UpperWick / (High - Low)$, when $Range > 0$ (else `None`).
-  - Lower-Wick-to-Range Ratio: $LowerWick / (High - Low)$, when $Range > 0$ (else `None`).
-  - Close Location within Range: $(Close - Low) / (High - Low)$, when $Range > 0$ (else `None`).
-  - Body Return Percentage: $((Close / Open) - 1) \times 100$, when $Open > 0$ (else `None`).
-  - Candle Direction: `bullish` if $Close > Open$, `bearish` if $Close < Open$, and `neutral` if $Close == Open$.
-  - Geometric Partition Invariant: $Body_{abs} + UpperWick + LowerWick = Range$.
-  - Ratio Partition Invariant: $Ratio_{body} + Ratio_{upper} + Ratio_{lower} = 1.0$ (when $Range > 0$).
-  - Safe zero-range handling: zero body and range values are preserved; ratios evaluate strictly to `None`; direction is `neutral`.
-  - Physical OHLC geometry validation: verifies $High \ge Low$, $High \ge \max(Open, Close)$, and $Low \le \min(Open, Close)$; invalid geometry safely masks features with `None`.
-  - Dedicated immutable typed container `CandlestickFeatures` with `.to_dict()` serialization and convenience properties.
-  - Multi-symbol isolation and chronological sorting via `compute_candlestick_features`.
-  - Non-predictive disclaimer: candlestick features quantify single-bar geometry without asserting predictive price direction.
-- Trend Engine & Market Structure Analysis (`app/market/trend.py`):
-  - Deterministic swing detection (`identify_swings`) using configurable flank window $k$ (default 2) with asymmetric left/right flank comparison preventing duplicate consecutive pivots on flat tops/bottoms.
-  - Explicit swing confirmation timing: a pivot occurring at bar index $t$ becomes confirmed strictly at bar index $t + k$.
-  - Zero look-ahead bias: in any point-in-time evaluation at index $T$, candidate pivots pending confirmation ($t > T - k$) are strictly excluded.
-  - Sequential market structure labeling (`label_market_structure`):
-    - Highs: Higher High (`HH`), Lower High (`LH`), Equal High (`EH`).
-    - Lows: Higher Low (`HL`), Lower Low (`LL`), Equal Low (`EL`).
-  - Strict rule-based trend classification matrix (`classify_market_structure`):
-    - `UPTREND`: Latest confirmed high is `HH` and latest confirmed low is `HL`.
-    - `DOWNTREND`: Latest confirmed high is `LH` and latest confirmed low is `LL`.
-    - `SIDEWAYS`: Confirmed swings $\ge min\_swings$, but mixed or consolidating structure (e.g. `HH` + `LL`, `LH` + `HL`).
-    - `None` (`INSUFFICIENT_DATA`): Evaluates safely to `None` with status `INSUFFICIENT_DATA` when fewer than `min_swings` (default 2) confirmed pivots exist. Insufficient history is never mislabeled as `SIDEWAYS`.
-  - Point-in-time rolling trend series alignment (`compute_rolling_trends`): generates 1:1 aligned rolling trend classifications across all bars with zero future leakage.
-  - Typed immutable results container (`TrendAnalysisResult`) and swing representation (`SwingPoint`) with complete `.to_dict()` serialization and boolean flags (`.is_uptrend`, `.is_downtrend`, `.is_sideways`, `.is_confirmed`).
-  - Non-predictive baseline disclaimer: trend classifications describe historical price action structure; they do not predict future returns, directional continuation, or provide trading signals.
-- ML Prediction Target Layer (`app/prediction/target.py`):
-  - Forward close-to-close return formula: $target\_return[t] = (Close_{t+1} / Close_t) - 1.0$.
-  - Initial binary directional classification: `UP` (binary 1) if $target\_return[t] > 0.0$ else `DOWN` (binary 0).
-  - Deterministic zero-return baseline policy: sessions where $Close_{t+1} == Close_t$ are grouped into `DOWN` without sample dropping.
-  - Non-calendar trading session alignment: consecutive records index the next available trading day (handles weekends and exchange holidays naturally).
-  - Missing final target invariant: the latest session $t = N - 1$ has no realized future and strictly receives `None` (`has_target=False`), preventing temporal leakage.
-  - Typed immutable container `TargetObservation` with complete `.to_dict()` serialization.
-- Technical Feature Matrix Assembly (`app/training/feature_matrix.py`):
-  - 37 canonical numeric features across 8 domains: OHLCV (5), Returns & Volatility (5), Moving Averages (4), Momentum & Oscillators (4), Volatility Bands (5), Range Volatility & Relative Velocity (2), Candlestick Geometry (11), and Market Structure (1).
-  - Explicit numeric encodings: `candle_direction_encoded` (bullish=1, neutral=0, bearish=-1) and `trend_regime_encoded` (UPTREND=1, SIDEWAYS=0, DOWNTREND=-1, INSUFFICIENT_DATA=NaN).
-  - Explicit timestamp-keyed join on `(symbol, timestamp)` aligning feature bar $t$ with Day 15 target computed from $t+1$.
-  - Strict model-input/target isolation: guards against `target_*`, `next_*`, `future_*`, `outcome_*` appearing in $X$.
-  - Natural indicator warmup preservation: missing values from rolling windows are preserved as `NaN` (zero blind imputation/scaling across the dataset).
-  - Separate labeled training selector: `dataset.get_labeled_dataset(drop_incomplete_warmup=True)` providing transparent row accounting without mutating the aligned dataset.
-  - Final observation ($t = N - 1$) explicitly identified as unlabeled (`has_target=False`).
-- Market Data Pipeline Orchestrator (`app/market/pipeline.py`):
-  - Unified pipeline connecting provider retrieval, data cleaning, return/volatility feature computation, technical indicators, candlestick features, and trend analysis (`run_market_data_pipeline` and `process_market_data`).
-  - Immutable pipeline container (`MarketDataPipelineResult`) preserving raw records, cleaned records, cleaning summary, return features, technical indicators, candlestick features, and trend analysis (`result.trend`, `trend_classification`, and `.to_dict()`).
-- Baseline XGBoost Direction Classifier Layer (`app/training/xgboost_classifier.py`):
-  - Binary direction classifier predicting next-session movement (`UP`=1, `DOWN`=0) using native `xgb.train` and `xgb.DMatrix` (zero `scikit-learn` dependency).
-  - Conservative, explicit baseline hyperparameters: `objective='binary:logistic'`, `eval_metric='logloss'`, `max_depth=3`, `learning_rate=0.05`, `n_estimators=50`, `subsample=0.8`, `colsample_bytree=0.8`, `random_state=42`, `n_jobs=1`.
-  - Chronological holdout partitioning (`split_chronological_holdout`) enforcing an explicit 1-session embargo gap so that training label outcome timestamps (`next_timestamp`) never touch or overlap with holdout session timestamps.
-  - Complete labeled row extraction policy: rejects missing values during baseline training, transparently accounting for excluded indicator warmup rows (33 sessions) and the final unlabeled observation.
-  - Pure Python / NumPy evaluation metrics engine (`compute_classification_metrics`) calculating Accuracy, Precision, Recall, F1, and Confusion Matrix with positive class convention 1 (`UP`).
-  - Native model serialization (.save_model() to JSON) and deterministic prediction reproducibility.
-  - Research baseline disclaimer: uncalibrated probabilities, no financial edge claim.
-- Baseline Comparison & Evaluation Framework (`app/training/baselines.py`):
-  - MajorityClassClassifier: predicts training label majority (with deterministic tie-breaking to class 1).
-  - RandomClassifier: deterministic pseudo-random predictions with fixed seed (uniform p=0.5 and stratified p=train_prior policies).
-  - Comparative evaluation pipeline (`evaluate_baseline_comparison`): benchmarks XGBoost and LightGBM against non-parametric baselines on identical holdout samples with 1-session embargo.
-- LightGBM Direction Classifier Layer (`app/training/lightgbm_classifier.py`):
-  - Second reproducible gradient-boosted decision tree binary classifier predicting next-session direction (`UP`=1, `DOWN`=0) using native `lgb.train` and `lgb.Dataset` (zero `scikit-learn` dependency).
-  - Symmetrical baseline hyperparameters matching XGBoost: `objective='binary'`, `metric='binary_logloss'`, `max_depth=3`, `num_leaves=7`, `learning_rate=0.05`, `n_estimators=50`, `subsample=0.8`, `colsample_bytree=0.8`, `random_state=42`, `num_threads=1`, `deterministic=True`.
-  - Feature isolation verified via `validate_feature_matrix_isolation(X)` to guarantee zero target or outcome leakage.
-  - Native model persistence (`.save_model()` and `.load_model()`) and feature importance extraction.
-- Walk-Forward Temporal Cross-Validation Layer (`app/training/walk_forward.py`):
-  - Chronological expanding-window fold generator (`generate_walk_forward_splits`) with explicit configurable defaults: `n_splits=5`, `min_train_ratio=0.4` (initial train size $N_{train\_init} \ge min\_train\_samples=20$), validation step size $val\_size \ge min\_val\_samples=5$, and mandatory outcome embargo (`embargo_sessions=1`).
-  - Strict leakage safeguards: verifies `train_outcome_cutoff <= val_start_date` and zero index overlap across train, embargo, and validation sets.
-  - Consistent input validation: validates $(X, y)$ tuple row counts, requires `target_binary` in DataFrames, and rejects null or non-binary labels.
-  - Comparative strategy evaluation across identical folds for Majority Class, Uniform Random, Stratified Random, XGBoost, and LightGBM.
-  - Dual aggregation metrics: macro-averaged fold mean ± sample standard deviation ($ddof=1$) and micro-pooled confusion matrix accumulation.
-  - Robust edge-case handling: separate `SKIPPED_UNDERSIZED_TRAIN` and `SKIPPED_UNDERSIZED_VAL` handling distinct from `SKIPPED_SINGLE_CLASS`, with zero dummy metric fabrication (renders `N/A` or `SKIP`).
-- Model Error Analysis & Feature Usefulness Audit Layer (`app/training/error_analysis.py`):
-  - Symmetrical dual-class evaluation: calculates Accuracy, Precision UP/DOWN, Recall UP/DOWN, and F1 UP/DOWN with zero-division safety.
-  - Per-fold error breakdown: confusion matrices (`[TN, FP / FN, TP]`), predicted vs actual counts, and directional bias detection (`ALL_UP` / `ALL_DOWN`).
-  - Distribution shift analysis: computes training-to-validation UP ratio shift ($Val\_UP\% - Train\_UP\%$) and delta vs Majority Class per fold.
-  - Strict training-isolated feature matrix audit: verifies 0 missing values, 0 constant columns across 37 features without lookahead leakage.
-  - Collinearity clustering: identifies 59 high-correlation feature pairs ($|r| \ge 0.90$) as simplification candidates.
-  - Exploratory tree feature importance: compares XGBoost split weight against LightGBM split count with documented non-causal caveats.
-- Prediction Engine Service Layer (`app/prediction/service.py` & `app/prediction/contract.py`):
-  - Typed prediction contract (`PredictionRequest`, `PredictionResult`, `PredictionDataQuality`, `PredictionStatus`).
-  - End-to-end inference orchestration consuming market-data provider, data cleaning, and canonical 37-feature matrix without code duplication.
-  - Strict model lifecycle isolation: consumes pre-existing persisted model artifacts or registered instances; zero hidden on-the-fly retraining during inference.
-  - Actionable error reporting when model artifacts are missing (`MODEL_UNAVAILABLE`).
-  - Data quality and warm-up validation: verifies minimum 34 sessions required for indicators and identifies any missing feature values.
-  - Strict inference feature matrix isolation: validates absence of target/outcome columns and enforces feature order matching `FEATURE_COLUMNS`.
-  - Discloses model boundaries: binary direction (UP/DOWN) and class probability without fabricated target prices or confidence scores.
-- Structured Prediction Output & Transparency Layer (Day 23 complete):
-  - Explicit probability calibration transparency: tree probabilities explicitly marked uncalibrated (`is_probability_calibrated=False`, `probability_calibration="uncalibrated"`).
-  - Explicit expected movement boundaries: price/return magnitude explicitly set to `None` with `expected_movement_status="UNSUPPORTED"` for direction classifiers.
-  - Full machine-readable serialization via `.to_dict()` for downstream JSON consumers.
-  - Human-readable text audit rendering via `.format_summary()`.
-  - Symmetrical class probability guarantees ($P(UP) + P(DOWN) == 1.00$).
-- Historical Market Visualizer (`app/market/visualizer.py`):
-  - Headless Matplotlib rendering (`Agg` backend) generating publication-quality PNG charts.
-- Prediction Database & Immutable Persistence Layer (`app/database/` - Day 24 complete):
-  - SQLite relational schema with WAL mode, foreign key enforcement, and performance indexes.
-  - Relational tables: `stocks`, `model_versions`, `predictions`, and `actuals`.
-  - Native SQLite engine immutability triggers (`trg_prevent_prediction_update` and `trg_prevent_prediction_delete`) strictly prohibiting any in-place mutation or deletion of logged predictions.
-  - Strongly-typed `PredictionRepository` providing `save_prediction()`, `get_prediction()`, `list_predictions()`, `count_predictions()`, `upsert_stock()`, and `register_model_version()`.
-  - Retention of Day 23 transparency semantics: uncalibrated probabilities, unsupported expected movement, and dual indexed + lossless JSON storage.
-  - Seamless optional repository persistence integrated directly into `PredictionService.predict(..., persist=True)`.
-- Prediction Outcome Verification & Evaluation Foundation (`app/history/` - Day 25 complete):
-  - Canonical outcome verification engine (`OutcomeVerifier` in `app/history/verifier.py`) aligning prediction sessions with realized market sessions ($t+1$) across weekends and holidays.
-  - Verification statuses: `VERIFIED`, `ALREADY_VERIFIED`, `PENDING`, `INELIGIBLE`, `DATA_UNAVAILABLE`, `CONFLICT`.
-  - Target formulation adherence: $R = Close_{t+1}/Close_t - 1.0$; $R > 0 \implies UP$, $R \le 0 \implies DOWN$.
-  - Engine-level write-once immutability triggers on realized outcomes (`trg_prevent_actual_update`, `trg_prevent_actual_delete`).
-  - Idempotent repeated verification and strict rejection of conflicting outcome records.
-  - Evaluation service (`PredictionEvaluator` in `app/history/evaluator.py`) isolating directional accuracy strictly to completed, verified sessions ($N_{verified}$) as the denominator, excluding pending/ineligible sessions from error metrics.
-  - Symmetrical class metrics: UP and DOWN precision, recall, F1, and confusion matrix breakdown ($TP, FP, TN, FN$).
-  - Full machine-readable serialization (`.to_dict()`) and formatted evaluation summary rendering (`.format_summary()`).
-- NIFTY Benchmark & Sector Context Engine (`app/market/benchmark.py` - Day 26 complete):
-  - Historical index ticker resolution in `YFinanceProvider._resolve_symbols` supporting pure indices (`^NSEI`, `^NSEBANK`, `^CNXIT`, `^BSESN`, `^CRSLDX`) and alias mappings (`NIFTY`, `BANKNIFTY`, `NIFTYIT`).
-  - Sector benchmark mapping (`SECTOR_BENCHMARK_MAP` and `get_sector_benchmark`).
-  - Strict point-in-time temporal alignment (`align_benchmark_series`) matching session dates ($bar.timestamp.date()$) without look-ahead bias and tolerating calendar/holiday discrepancies.
-  - Relative performance features (`compute_relative_performance`): daily excess return (alpha), relative strength ratio, 5d and 20d relative strength momentum.
-  - 20-session rolling beta and correlation with sample degrees of freedom ($ddof=1$) and zero-variance guards ($Var(R_b) < 1e-12 \implies None$).
-  - Cross-sectional market breadth calculation (`compute_market_breadth` & `compute_multi_symbol_breadth_series`): advances, declines, unchanged, advance-decline ratio, breadth thrust, net advances, and 20-day SMA breadth participation percentage.
-- Financial News Ingestion Foundation (`app/news/` - Day 27 complete):
-  - Abstract news provider interface `BaseNewsProvider` and concrete `RSSNewsProvider` adapter acquiring live financial news for Indian equities (NSE/BSE).
-  - Canonical immutable `NewsArticle` schema capturing cleaned headline, publisher source, timezone-aware publication time (`Asia/Kolkata`), distinct ingestion time, symbol associations, URL, summary, and deterministic 16-character SHA-256 `article_id`.
-  - Multi-tier syndicated news deduplication engine (`deduplicate_news` in `cleaner.py`): removes exact ID duplicates, URL duplicates, and syndicated matching headlines across outlets within configurable time windows (default 48h) while preserving earliest publication provenance.
-  - Strict point-in-time session filtering (`filter_news_point_in_time`): enforces $published\_at \le as\_of\_time$ and $ingested\_at \le as\_of\_time$, strictly preventing look-ahead leakage when joining news with historical trading sessions.
-  - Non-causal representation: headlines are preserved as clean textual observations without mechanical causal inferences.
-- FinBERT Financial Sentiment Scoring Foundation (`app/news/sentiment.py` & `app/nlp/` - Day 28 complete):
-  - Domain-specific financial sentiment scoring using `ProsusAI/finbert` (Apache 2.0 open-source license).
-  - Lazy model initialization ensuring zero overhead or heavy dependencies are loaded during package imports or standard CLI operations.
-  - Dynamic `id2label` mapping resolution directly from model configuration, safely accommodating model output order variations.
-  - Pluggable backend architecture: concrete `FinBERTBackend` for PyTorch/Transformers inference and deterministic `MockSentimentBackend` enabling 100% offline unit testing without downloading model weights.
-  - Error quarantining & anti-fabrication: captures missing dependencies or inference exceptions into `status="ERROR"` with `sentiment_label=None` and `probabilities=None` (zero fake neutrals).
-  - Text preparation with headline validation and configurable character boundary truncation (`prepare_article_text`).
-  - Canonical immutable `ArticleSentimentResult` schema validating finite probabilities in $[0, 1]$ summing to $1.0 \pm 10^{-3}$, winning confidence score equality, and distinct `scored_at` execution timestamps.
-  - Strict capability disclosures: text sentiment is strictly classified linguistic tone, not a stock price forecast.
-- Macroeconomic, Regulatory & External Events Ingestion Foundation (`app/events/` - Day 29 complete):
-  - Primary-source event adapters for official Reserve Bank of India announcements (`RBIEventProvider`) and Securities and Exchange Board of India circulars/orders (`SEBIEventProvider`).
-  - Continuous external-market observations (`ExternalMarketProvider`) capturing daily settlements and percentage returns for Brent crude oil (`BZ=F`), USD/INR exchange rate (`INR=X`), and S&P 500 (`^GSPC`).
-  - Canonical immutable `MacroEvent` schema with 4-timestamp isolation (`published_at`, `announced_at`, `effective_at`, `ingested_at`), deterministic 16-hex SHA-256 `event_id`, and `StructuredEventValue` for numeric rate tracking.
-  - Canonical `ExternalMarketObservation` schema preserving time-series fidelity with `.to_event()` adapter for unified stream processing.
-  - Multi-tier syndicated event deduplication (`deduplicate_events` in `cleaner.py`): removes exact IDs, duplicate URLs, and matching source+title records within configurable windows.
-  - Strict point-in-time session filtering (`filter_events_point_in_time`): enforces $primary\_timestamp \le as\_of\_time$ and $ingested\_at \le as\_of\_time$, eliminating look-ahead leakage across market decision cutoffs while preserving future legal effective dates.
-  - Non-causal representation: macro events and external market variables represent contextual observations without asserting causal stock price direction rules.
-- Trading Session Alignment & Empirical Event Impact Analysis (`app/events/` - Day 30 complete):
-  - Indian equity trading calendar contracts (`BaseTradingCalendar`, `MarketDataTradingCalendar`, `ExchangeTradingCalendar`).
-  - Session alignment engine (`EventSessionAligner`) mapping announcements to `PRE_MARKET` (< 09:15 IST), `IN_SESSION` (09:15-15:30 IST), and `POST_MARKET` (> 15:30 IST).
-  - Anti-leakage boundary enforcement: post-close events and non-trading days (weekends/holidays) strictly route to the next trading day.
-  - Date-only precision guard: conservative next-session alignment for regulatory notices (SEBI) lacking time-of-day.
-  - Empirical event impact analyzer (`EventImpactAnalyzer`): calculates same-day return, 1d/3d/5d forward returns, pre/post realized volatility (5 sessions, ddof=1), and benchmark excess returns (^NSEI).
-  - Incomplete outcome safeguards (`INCOMPLETE_OUTCOME_WINDOW` returning `None` without price fabrication), multi-event deduplication, and mandatory non-causal disclosures.
-- 485 automated unit tests passing across foundation, settings, logging, canonical schemas, provider adapters, data cleaning, returns/volatility calculations, pipeline orchestration, moving averages, RSI, MACD, Bollinger Bands, ATR, ROC, candlestick features, trend engine, prediction target layer, technical feature matrix assembly, XGBoost direction classifier, LightGBM direction classifier, baseline comparison suite, walk-forward cross-validation engine, model error analysis, feature usefulness audit, prediction service engine, structured prediction output, visualizer, SQLite prediction database, outcome verification/evaluation, benchmark context engine, financial news ingestion foundation, FinBERT financial sentiment scoring foundation, macroeconomic/regulatory event ingestion foundation, trading session alignment & event impact analysis, Gemma 3 12B LLM integration, multi-agent ensemble layer, FastAPI REST API foundation, and interactive stock prediction web UI.
-
----
-
-## 5. Environment Setup & Validation
+## 6. Installation & Python Environment Setup
 
 ### Prerequisites
-- Python 3.11+ (Python 3.14 compatible)
+- Python `3.11+` (verified on Python `3.14`)
 - Git
+- *(Optional)* Local [Ollama](https://ollama.com/) installation for LLM reasoning and AI Assistant chat
 
-### Virtual Environment Setup
+### Setup (Windows PowerShell)
 
-**Windows (PowerShell):**
 ```powershell
-# Create virtual environment (if not already present)
-python -m venv .venv
+git clone https://github.com/naiya555/stock-market-prediction-system.git
+cd stock-market-prediction-system
 
-# Activate virtual environment
+python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 
-# Install baseline dependencies
 pip install -r requirements.txt
 ```
 
-**Linux / macOS:**
+### Setup (Linux / macOS)
+
 ```bash
+git clone https://github.com/naiya555/stock-market-prediction-system.git
+cd stock-market-prediction-system
+
 python3 -m venv .venv
 source .venv/bin/activate
+
 pip install -r requirements.txt
 ```
 
-### Running Day 1 Validation
+### Verify Environment
 
-Run the foundation entry point:
 ```powershell
 python main.py
 ```
-*Expected output:*
-```
-Stock Market Prediction System
-Day 1 environment ready
-Python runtime: 3.14.x
-Project root: ...
+
+---
+
+## 7. Environment Variable Setup (`.env.example`)
+
+Copy `.env.example` to `.env` before customizing settings locally:
+
+```powershell
+Copy-Item .env.example .env
 ```
 
-Run the foundation test suite:
+`.env` and `.env.*` (except templates) are excluded in `.gitignore`. **Never commit `.env` or any real credentials.**
+
+| Variable | Default / Example | Purpose |
+|---|---|---|
+| `APP_NAME` | `"Indian Stock Market Prediction System"` | Display title returned by root/health endpoints. |
+| `APP_ENV` | `development` | `development`, `testing`, or `production`. Production mode enforces strict startup checks. |
+| `APP_DEBUG` | `false` | Enables debug flags when `true`; forbidden (`ValueError`) in `APP_ENV=production`. |
+| `APP_LOG_LEVEL` | `INFO` | Python logging verbosity (`DEBUG`, `INFO`, `WARNING`, `ERROR`). |
+| `APP_TIMEZONE` | `Asia/Kolkata` | Market session timezone for timestamp normalization. |
+| `APP_CORS_ORIGINS` | *(local localhost/127.0.0.1 defaults)* | Comma-separated trusted origins. Required and must be non-wildcard `https://` in `production`. |
+| `APP_DATA_DIR` | `data/` | Root data storage directory (relative to project root or absolute). |
+| `APP_MODEL_DIR` | `models/` | Directory containing trained `.json`/`.txt` models and `*_metadata.json` files. |
+| `DATABASE_PATH` | `${APP_DATA_DIR}/predictions.db` | Explicit SQLite database file path (override with an isolated temp DB path during testing). |
+| `OLLAMA_BASE_URL` | `http://127.0.0.1:11434` | Local Ollama server URL (should remain on localhost or private VPC). |
+| `OLLAMA_MODEL` | `gemma3:12b` | Local Ollama model tag for contextual reasoning and assistant replies. |
+| `OLLAMA_TIMEOUT_SECONDS` | `30.0` | HTTP request timeout for Ollama calls. |
+| `OLLAMA_ENABLED` | `true` | Optional toggle (`true`/`false`) supported by `Settings`; set `false` to skip Ollama calls. |
+
+For production deployments behind an HTTPS reverse proxy, use `.env.production.example` as your starting template.
+
+---
+
+## 8. Running FastAPI & Accessing the Web Interface
+
+Start the local server:
+
 ```powershell
+python -m uvicorn app.api.app:app --host 127.0.0.1 --port 8000
+```
+
+Access in your browser:
+- **Web Dashboard UI:** `http://127.0.0.1:8000/ui` (or `http://127.0.0.1:8000/`)
+- **Health Check:** `http://127.0.0.1:8000/api/health`
+- **Swagger API Docs (dev mode only):** `http://127.0.0.1:8000/docs`
+- **ReDoc API Docs (dev mode only):** `http://127.0.0.1:8000/redoc`
+
+> Note: When `APP_ENV=production`, `/docs`, `/redoc`, and `/openapi.json` are automatically disabled (`None`). Public exposure must sit behind an HTTPS reverse proxy (Nginx, Caddy, Cloud LB) and must restrict `APP_CORS_ORIGINS` to explicit `https://` origins.
+
+---
+
+## 9. Ollama Setup & Model Requirements
+
+Qualitative explanations (`/api/predict` context enrichment) and `/api/chat` use a local **Ollama** runtime with **`gemma3:12b`**:
+
+```powershell
+ollama pull gemma3:12b
+ollama serve
+```
+
+- Inference falls back cleanly to **quantitative ML-only (`100% ML` weight)** if Ollama is not running or times out, and `/api/health` intentionally checks config readiness without triggering slow LLM generation.
+
+---
+
+## 10. Supported Instruments
+
+| Canonical Symbol | Type | Historical Provider | Active Production Models | Notes |
+|---|---|---|---|---|
+| `BHARTIARTL` | Equity (`NSE`) | `yfinance` (`BHARTIARTL.NS`) | `xgboost`, `lightgbm`, `ensemble` | 37 canonical technical/candlestick/trend features. |
+| `TCS` | Equity (`NSE`) | `yfinance` (`TCS.NS`) | `xgboost`, `lightgbm`, `ensemble` | Dedicated TCS model artifacts (`tcs_*`). |
+| `NIFTY_50` | Index (`NSE`) | `yfinance` (`^NSEI`) / NSE Indices | `xgboost`, `lightgbm`, `ensemble` | Dedicated `NIFTY_50` index models (`nifty_50_*`). |
+| `NIFTY_TELECOMMUNICATIONS` | Sector Index (`NSE`) | `NiftyIndicesProvider` | `xgboost`, `lightgbm`, `ensemble` | 20 index features (`volume=0`, no synthetic OHLCV); unavailable on Yahoo Finance. |
+| `RELIANCE` | Equity (`NSE`) | `yfinance` (`RELIANCE.NS`) | Blocked (`MODEL_UNAVAILABLE`) | Registered in catalog; no persisted model artifacts shipped, intentionally blocked rather than misrouted. |
+
+---
+
+## 11. Data Sources, Terms & Usage Restrictions
+
+| Source | Adapter | Used For | Terms & Restrictions |
+|---|---|---|---|
+| **Yahoo Finance** (`yfinance`) | `YFinanceProvider`, `ExternalMarketProvider` | Equity OHLCV, `^NSEI`, macro proxies (`INR=X`, `BZ=F`, `^GSPC`) | Unofficial wrapper subject to Yahoo Finance Terms of Service, upstream rate limits, ~15m quote delay, and corporate-action adjustment assumptions. Personal/research use only; **not** for commercial redistribution or live order routing. |
+| **NSE Indices Limited** | `NiftyIndicesProvider` | `NIFTY TELECOMMUNICATIONS` / index history | Subject to NSE India terms of use and network availability. Close-only index data preserves zero volume without fabrication. |
+| **RBI RSS Feeds** | `RBIEventProvider` | Monetary policy & press releases | Public official RSS (`rbi.org.in`); subject to source uptime and attribution rules. |
+| **SEBI RSS Feeds** | `SEBIEventProvider` | Regulatory circulars & orders | Public official RSS (`sebi.gov.in`); date-only items align conservatively to next session. |
+| **Google News RSS** | `RSSNewsProvider` | Indian financial headlines | Aggregated public RSS headlines; point-in-time filtered, linguistic context only (not causal trading signals). |
+
+Additional detail is documented in [`docs/data-sources.md`](docs/data-sources.md).
+
+---
+
+## 12. Model Methodology, Validation & Verified Metrics
+
+### Methodology & Anti-Leakage Controls
+- **Target:** Next trading-session close-to-close binary return direction (`1 = UP` if $Close_{t+1} > Close_t$, `0 = DOWN` otherwise). Zero-return sessions map deterministically to `DOWN`.
+- **Splits & Embargo:** Chronological train/holdout splits and expanding-window walk-forward validation (`app/training/walk_forward.py`) enforce an explicit temporal **outcome embargo (`>= 1` session)** so training label outcomes (`t+1`) never overlap holdout/validation dates.
+- **Strict Feature Isolation:** `validate_feature_matrix_isolation` rejects any `target_*`, `next_*`, `future_*`, or `outcome_*` columns. Pre-trained artifacts in `models/` are loaded read-only during API inference (no hidden retraining).
+
+### Verified Holdout Classification Metrics (`models/*_metadata.json`)
+
+> These figures come directly from persisted holdout metadata (`240` evaluation sessions for `BHARTIARTL`, `TCS`, `NIFTY_50`; `241` sessions for `NIFTY_TELECOMMUNICATIONS`). **Direction classifiers do not forecast target prices; RMSE/MAE are not applicable to directional classification.**
+
+| Instrument | Model | Holdout Period | Accuracy | Majority Baseline | Balanced Acc. | Brier Score | Notes |
+|---|---|---|---:|---:|---:|---:|---|
+| `BHARTIARTL` | XGBoost | `2025-10-29` → `2026-10-19` | `51.25%` | `49.58%` | `51.36%` | `0.2556` | Uncalibrated |
+| `BHARTIARTL` | LightGBM | `2025-10-29` → `2026-10-19` | `53.75%` | `49.58%` | `53.86%` | `0.2562` | Uncalibrated |
+| `TCS` | XGBoost | `2025-11-03` → `2026-10-23` | `57.50%` | `54.17%` | `58.04%` | `0.2496` | Uncalibrated |
+| `TCS` | LightGBM | `2025-11-03` → `2026-10-23` | `57.08%` | `54.17%` | `57.38%` | `0.2488` | Uncalibrated |
+| `NIFTY_50` | XGBoost | `2025-11-03` → `2026-10-23` | `52.92%` | `47.50%` | `55.08%` | `0.2504` | High UP recall (`98.25%`), low DOWN recall (`11.90%`) |
+| `NIFTY_50` | LightGBM | `2025-11-03` → `2026-10-23` | `51.67%` | `47.50%` | `51.96%` | `0.2505` | Uncalibrated |
+| `NIFTY_TELECOMMUNICATIONS` | XGBoost | `2025-11-03` → `2026-10-23` | `58.09%` | `56.85%` | `56.77%` | `0.2469` | Uncalibrated |
+| `NIFTY_TELECOMMUNICATIONS` | LightGBM | `2025-11-03` → `2026-10-23` | `56.85%` | `56.85%` | `50.00%` | `0.2472` | Degenerate `ALL_UP` predictions (`recall_down=0%`) |
+
+> **Numerical Regression Research Status (`research/regression_final_review/MASTER_REPORT.md`):** Candidate numerical return/price models did **not** consistently outperform the simple previous-close baseline on MAE/RMSE across walk-forward folds; therefore numerical price prediction remains disabled.
+
+---
+
+## 13. Known Limitations
+
+- **Modest Predictive Skill & Uncalibrated Probabilities:** Holdout accuracies sit roughly `0–5%` above majority-class baselines; predicted probabilities are marked `is_probability_calibrated=False` and should not be treated as true wagering odds.
+- **No Numerical Price Forecasts:** Only next-session binary direction and volatility context (ATR-14 bands) are returned.
+- **Security Controls for Public Exposure:** No built-in user authentication/RBAC or HTTP rate-limiting middleware is implemented in FastAPI (`SlowAPI`/API gateway must be placed in front if exposed publicly, alongside HTTPS termination and explicit `APP_CORS_ORIGINS`).
+- **External Network Dependency & Live Quote Delays:** Market bars rely on external Yahoo Finance / NSE / RSS uptime; live predictions and charts degrade gracefully when offline.
+- **Historical Data & Corporate Actions:** NIFTY 50 research audits flagged incomplete independent exchange-level reconciliation and equity corporate-action verification (`PARTIALLY_READY` / `PARTIALLY VERIFIED`).
+
+---
+
+## 14. Testing & Verification
+
+Run automated tests cleanly against isolated/in-memory databases:
+
+```powershell
+# Run core unit tests
 pytest -v
-```
-*Expected output:*
-```
-tests/test_foundation.py::test_core_package_import PASSED
-tests/test_foundation.py::test_main_execution PASSED
-tests/test_foundation.py::test_required_project_directories_exist PASSED
-tests/test_foundation.py::test_no_forbidden_day1_mock_data PASSED
+
+# Check Python compilation & dependency consistency
+python -m compileall -q app tests scripts main.py
+python -m pip check
+python scripts/run_dependency_audit.py
 ```
 
 ---
 
-## 6. Project Documentation Index
+## 15. Screenshots & Demo Status
 
-- [docs/architecture.md](docs/architecture.md) — Comprehensive technical architecture.
-- [docs/roadmap.md](docs/roadmap.md) — 16-phase milestone roadmap.
-- [docs/decisions.md](docs/decisions.md) — Architectural Decision Records (ADRs).
-- [docs/data-sources.md](docs/data-sources.md) — Data source inventory and verification guidelines.
-- [docs/daily-progress.md](docs/daily-progress.md) — Day-by-day development log and audit trail.
+- Static research charts (`bhartiartl_close_price.png`, `bhartiartl_daily_returns.png`) reside under `data/processed/charts/`.
+- **Web Dashboard Screenshots:** Current UI screenshots are not committed in the repository. When capturing final release documentation screenshots from `http://127.0.0.1:8000/ui`, capture all six dashboard views:
+  1. `Market Overview`
+  2. `Stock Analytics` (interactive chart)
+  3. `AI Predictions`
+  4. `Prediction History`
+  5. `Market Events`
+  6. `AI Assistant`
+
+---
+
+## 16. License Status
+
+- **No `LICENSE` file currently exists in this repository.** All rights remain reserved by default until an explicit license is chosen and added by the repository owner.
+- **Recommendation:** Add an **MIT License** (permissive open-source, compatible with educational/research sharing alongside strong financial disclaimers) if publishing as an open-source project, or retain proprietary licensing if keeping private.
+
+---
+
+## 17. Documentation Index
+
+- [`docs/architecture.md`](docs/architecture.md) — System architecture & component design
+- [`docs/data-sources.md`](docs/data-sources.md) — Data sources & temporal isolation rules
+- [`docs/deployment-runbook.md`](docs/deployment-runbook.md) — Production environment, backup, & restore runbook
+- [`docs/decisions.md`](docs/decisions.md) — Architectural Decision Records
+- [`docs/roadmap.md`](docs/roadmap.md) — Milestone roadmap
