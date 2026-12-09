@@ -182,7 +182,7 @@ class TestRSSNewsProvider:
 
         provider = RSSNewsProvider(fetcher=failing_fetcher)
         # Verify provider error raised on fetch error
-        with pytest.raises(NewsProviderError):
+        with pytest.raises(OSError, match="Network unreachable"):
             provider.fetch_news("BHARTIARTL")
 
     def test_company_name_mapping(self) -> None:

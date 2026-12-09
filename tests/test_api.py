@@ -210,6 +210,11 @@ class StubNewsProvider(BaseNewsProvider):
         return res[:limit]
 
 
+def _empty_event_providers() -> list:
+    """Return an empty event provider list for FastAPI dependency overrides."""
+    return []
+
+
 @pytest.fixture
 def client(
     in_memory_db: sqlite3.Connection,
@@ -225,7 +230,7 @@ def client(
     app.dependency_overrides[get_prediction_repository] = lambda: test_repo
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble_service
-    app.dependency_overrides[get_event_providers] = list
+    app.dependency_overrides[get_event_providers] = _empty_event_providers
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("mock_news", [])
 
     with TestClient(app) as test_client:
@@ -1185,7 +1190,7 @@ def test_ensemble_ollama_failure_or_timeout_fallback(
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("mock_news", [])
-    app.dependency_overrides[get_event_providers] = list
+    app.dependency_overrides[get_event_providers] = _empty_event_providers
 
     with TestClient(app) as test_client:
         res = test_client.post("/api/predict", json={
@@ -1217,7 +1222,7 @@ def test_ensemble_response_accurately_reports_llm_contribution(
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("mock_news", [])
-    app.dependency_overrides[get_event_providers] = list
+    app.dependency_overrides[get_event_providers] = _empty_event_providers
 
     with TestClient(app) as test_client:
         res = test_client.post("/api/predict", json={
@@ -1251,7 +1256,7 @@ def test_ensemble_history_persistence_single_entry(
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("mock_news", [])
-    app.dependency_overrides[get_event_providers] = list
+    app.dependency_overrides[get_event_providers] = _empty_event_providers
 
     with TestClient(app) as test_client:
         res = test_client.post("/api/predict", json={
@@ -1303,7 +1308,7 @@ def test_ensemble_weights_requested_and_fallback_reason_in_api_response(
     app.dependency_overrides[get_prediction_service] = lambda: mock_prediction_service
     app.dependency_overrides[get_ensemble_service] = lambda: mock_ensemble
     app.dependency_overrides[get_news_provider] = lambda: StubNewsProvider("news", [])
-    app.dependency_overrides[get_event_providers] = list
+    app.dependency_overrides[get_event_providers] = _empty_event_providers
 
     with TestClient(app) as test_client:
         res = test_client.post("/api/predict", json={
